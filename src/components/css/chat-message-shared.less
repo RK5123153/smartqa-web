@@ -1,0 +1,193 @@
+@import './chat-resource-chips.less';
+
+// 回答下方的操作条（复制 / 重新生成 / 赞踩 / 朗读）。
+// hover 消息时才出现 —— 但移动端（hover: none）常驻显示。
+.answer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  margin-top: 10px;
+  margin-left: -5px;
+  min-height: 28px;
+  color: color-mix(in srgb, var(--td-text-color-primary) 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--app-motion-fast) ease;
+
+  // Quiet outline actions, with a full hit target around each icon.
+  :deep(.t-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: auto;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: var(--app-radius-sm);
+    background: transparent;
+    color: color-mix(in srgb, var(--td-text-color-primary) 55%, transparent);
+    box-shadow: none;
+    transition: background-color var(--app-motion-fast) ease, color var(--app-motion-fast) ease;
+
+    .t-button__content {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+    }
+
+    .t-button__text {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+    }
+
+    .t-icon, .chat-action-icon {
+      display: inline-flex !important;
+      visibility: visible !important;
+      opacity: 1;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--app-text-xl);
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: inherit;
+    }
+
+    .t-icon svg {
+      display: block !important;
+      width: 16px;
+      height: 16px;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--td-text-color-primary) 5%, transparent);
+      color: var(--td-text-color-secondary);
+
+      .t-icon {
+        opacity: 1;
+        color: inherit;
+      }
+    }
+
+    &:active:not(:disabled) {
+      background: color-mix(in srgb, var(--td-text-color-primary) 9%, transparent);
+
+      .t-icon {
+        opacity: 1;
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--td-brand-color-focus);
+      outline-offset: 2px;
+    }
+
+    &.is-active {
+      background: color-mix(in srgb, var(--td-brand-color) 12%, transparent);
+      color: var(--td-brand-color);
+    }
+
+    &.is-disliked {
+      background: color-mix(in srgb, var(--td-error-color) 12%, transparent);
+      color: var(--td-error-color);
+    }
+  }
+}
+
+.answer-toolbar--persistent,
+.bot_msg:hover :deep(.answer-toolbar),
+.bot_msg:focus-within :deep(.answer-toolbar) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .answer-toolbar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-toolbar {
+    transition: none;
+  }
+}
+
+.answer-toolbar__follow-up-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  margin-left: 5px;
+  padding-left: 9px;
+  border-left: 1px solid var(--td-component-stroke);
+  color: var(--td-text-color-placeholder);
+  font-size: var(--app-text-sm);
+  line-height: 18px;
+  white-space: nowrap;
+
+  .t-icon {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    font-size: var(--app-text-base);
+  }
+}
+
+@keyframes followUpToolbarShimmer {
+  from { background-position: 100% 50%; }
+  to { background-position: -100% 50%; }
+}
+
+// 流式过程中「未完成的图片」骨架
+:deep(.streaming-image-loading) {
+  display: inline-block;
+  position: relative;
+  width: clamp(150px, 30vw, 260px);
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--td-component-stroke);
+  background: var(--td-bg-color-secondarycontainer);
+  overflow: hidden;
+  vertical-align: middle;
+  animation: streamingImageBreath 2.2s ease-in-out infinite;
+}
+
+:deep(.streaming-image-loading__skeleton) {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--td-bg-color-secondarycontainer) 95%, var(--td-bg-color-container)) 8%,
+    var(--td-bg-color-container) 18%,
+    color-mix(in srgb, var(--td-bg-color-secondarycontainer) 95%, var(--td-bg-color-container)) 33%
+  );
+  background-size: 220% 100%;
+  animation: streamingImageShimmer 1.4s linear infinite;
+}
+
+@keyframes streamingImageShimmer {
+  to {
+    background-position-x: -220%;
+  }
+}
+
+@keyframes streamingImageBreath {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    filter: saturate(1);
+  }
+  50% {
+    transform: translateY(-0.5px) scale(1.01);
+    filter: saturate(1.06);
+  }
+}

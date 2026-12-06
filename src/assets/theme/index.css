@@ -1,0 +1,4 @@
+/* 设计系统入口：先令牌后基础样式。
+ * main.ts 只 import 这一个文件，避免样式加载顺序错乱导致主题变量被覆盖。 */
+@import './theme.css';
+@import './base.css';

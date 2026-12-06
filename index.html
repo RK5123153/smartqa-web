@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>SmartQA 智能问答平台</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimal-ui">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="renderer" content="webkit">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="keywords" content="智能问答、知识库、文档问答、RAG、检索增强生成、大语言模型、SSE 流式对话"/>
+    <meta name="description" content="SmartQA 智能问答平台：知识库管理、文档解析与检索增强的流式问答。"/>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="120x120" href="/favicon.ico">
+    <!--
+      离线部署兼容：提前本地加载 tdesign-icons SVG sprite，避免 tdesign-vue-next 的
+      <t-icon> 运行时向 https://tdesign.gtimg.com 发起请求（见 issue #867 / #897）。
+
+      ⚠️ 版本必须与「库硬编码请求的版本」一致：tdesign-vue-next 内嵌的
+         tdesign-icons-vue-next@0.4.12 请求的是 .../icon/0.4.6/fonts/index.js。
+         版本不一致会注入两套 symbol，DOM 里出现重复 id，<use> 只命中先到的那套。
+
+      配套的两件事：
+        ① 本地 sprite 由这里同步加载（Vue 挂载前 symbol 已进 DOM）
+        ② src/utils/tdesign-icon-offline.ts 用占位桩让库永远不自己去请求 CDN
+      升级依赖时这两处要一起改。
+    -->
+    <script src="/tdesign-icons/0.4.6/fonts/index.js"></script>
+</head>
+<body>
+<script>
+/*
+ * 首屏前同步应用主题，避免 theme.css 加载后整页背景从 #fff 跳到 #eee 触发闪动。
+ * 与 src/composables/useTheme.ts 的存储 key 保持一致：smartqa.theme
+ */
+(function () {
+  var t = localStorage.getItem('smartqa.theme') || 'light';
+  if (t === 'system') {
+    t = window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('theme-mode', t);
+  /* 与 theme.css 中 --td-bg-color-page 一致（浅色 #eee / 深色 #181818） */
+  var bg = t === 'dark' ? '#181818' : '#eee';
+  document.documentElement.style.background = bg;
+  document.documentElement.style.minHeight = '100%';
+  document.documentElement.style.colorScheme = t === 'dark' ? 'dark' : 'light';
+  document.body.style.background = bg;
+  document.body.style.minHeight = '100%';
+})();
+</script>
+<div id="app"></div>
+<script>
+(function () {
+  var t = localStorage.getItem('smartqa.theme') || 'light';
+  if (t === 'system') {
+    t = window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+  }
+  var bg = t === 'dark' ? '#181818' : '#eee';
+  var el = document.getElementById('app');
+  if (el) {
+    el.style.background = bg;
+    el.style.minHeight = '100%';
+  }
+})();
+</script>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

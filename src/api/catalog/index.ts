@@ -1,0 +1,105 @@
+/**
+ * 目录类 API —— 模型清单 / 工具清单 / 提示词模板 / 角色说明
+ * ---------------------------------------------------------------
+ * 后端真源：`smartqa-catalog/src/main/java/com/smartqa/catalog/controller/{ModelCatalog,Prompt,PromptTemplate}Controller.java`
+ *          `smartqa-chat/src/main/java/com/smartqa/chat/controller/ChatClientController.java`（工具清单）
+ *
+ * ⚠️ **响应形态不一致，别搞混**：
+ *   - `GET /v13/models`      → **统一信封** `{success,message,errorCode,data:[…]}`
+ *   - `GET /v2/ai/tools`     → **裸数组**（无信封）
+ *   - `GET /v3/ai/roles`     → **裸数组**（无信封）
+ *   - `GET /v7/ai/templates` → **裸数组**（无信封）
+ */
+
+import { get, post, unwrapEnvelope } from '@/utils/request'
+import type {
+  ModelInfo,
+  ModelListResponse,
+  PromptInspection,
+  PromptTemplateDetail,
+  PromptTemplateInfo,
+  RoleDoc,
+  ToolInfo,
+} from '@/types/api'
+
+export const CATALOG_API = {
+  /** 模型清单 */
+  models: '/v13/models',
+  /** 工具清单（裸数组） */
+  tools: '/v2/ai/tools',
+  /** 角色说明（裸数组） */
+  roles: '/v3/ai/roles',
+  /** 提示词模板清单（裸数组） */
+  templates: '/v7/ai/templates',
+  /** 模板详情（裸对象） */
+  template: '/v7/ai/template',
+  /** 提示词说明书（裸对象，不调模型） */
+  prompt: '/v3/ai/prompt',
+} as const
+
+/* ==================================================================
+ * 模型
+ * ================================================================== */
+
+/**
+ * 模型清单。
+ *
+ * ⚠️ 统一信封 —— 用 `unwrapEnvelope` 取 `data`。
+ * `code` 就是传给后端 `?model=` 的值。
+ */
+export async function getModelList(): Promise<ModelInfo[]> {
+  const res = await get<ModelListResponse>(CATALOG_API.models)
+  return unwrapEnvelope<ModelInfo[]>(res)
+}
+
+/* ==================================================================
+ * 工具
+ * ================================================================== */
+
+/**
+ * 工具清单。
+ *
+ * ⚠️ **裸数组** —— `unwrapEnvelope` 走「无 success 字段 → 原样返回」分支。
+ */
+export async function getToolList(): Promise<ToolInfo[]> {
+  const res = await get<ToolInfo[]>(CATALOG_API.tools)
+  return unwrapEnvelope<ToolInfo[]>(res)
+}
+
+/* ==================================================================
+ * 角色 / 提示词
+ * ================================================================== */
+
+/** 角色说明（system / user / assistant / tool 四条）—— **裸数组** */
+export async function getRoleList(): Promise<RoleDoc[]> {
+  const res = await get<RoleDoc[]>(CATALOG_API.roles)
+  return unwrapEnvelope<RoleDoc[]>(res)
+}
+
+/** 提示词模板清单 —— **裸数组** */
+export async function getTemplateList(): Promise<PromptTemplateInfo[]> {
+  const res = await get<PromptTemplateInfo[]>(CATALOG_API.templates)
+  return unwrapEnvelope<PromptTemplateInfo[]>(res)
+}
+
+/** 模板详情（渲染后的 prompt，不调模型）—— **裸对象** */
+export async function getTemplateDetail(params: {
+  template?: string
+  system?: string
+  [variable: string]: unknown
+}): Promise<PromptTemplateDetail> {
+  const res = await get<PromptTemplateDetail>(CATALOG_API.template, { params })
+  return unwrapEnvelope<PromptTemplateDetail>(res)
+}
+
+/** 提示词说明书（不调模型）—— **裸对象** */
+export async function inspectPrompt(params: {
+  message?: string
+  system?: string
+  model?: string
+  temperature?: number
+  maxTokens?: number
+}): Promise<PromptInspection> {
+  const res = await post<PromptInspection>(CATALOG_API.prompt, params)
+  return unwrapEnvelope<PromptInspection>(res)
+}
