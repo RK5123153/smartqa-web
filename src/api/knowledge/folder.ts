@@ -1,12 +1,12 @@
 /**
  * 知识库文件夹 API（5 条）
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §知识库文件夹树
- *   `GET  /customer-service/folder/tree`       知识库文件夹树
- *   `POST /customer-service/folder/move`       移动文件到文件夹
- *   `POST /customer-service/folder/rename`     重命名文件夹
- *   `POST /customer-service/folder/file/list`  文件夹里的文件列表
- *   `POST /customer-service/folder/delete`     删除文件夹
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §知识库文件夹树
+ *   `GET  /v1/folders/tree`       知识库文件夹树
+ *   `POST /v1/folders/move`       移动文件到文件夹
+ *   `POST /v1/folders/rename`     重命名文件夹
+ *   `POST /v1/folders/file/list`  文件夹里的文件列表
+ *   `POST /v1/folders/delete`     删除文件夹
  *
  * ⚠️ **路径串模型**（后端 `db/30_knowledge_folder.sql`）：
  *   - 根目录 = **空串**（**不是 `/`**），`NULL` ≡ 根目录，路径**无前导斜杠**
@@ -40,15 +40,15 @@ import type {
 
 export const FOLDER_API = {
   /** 知识库文件夹树（GET，query 带 kbId） */
-  tree: '/customer-service/folder/tree',
+  tree: '/v1/folders/tree',
   /** 移动文件到文件夹 */
-  move: '/customer-service/folder/move',
+  move: '/v1/folders/move',
   /** 重命名文件夹（可选 newPath 换父目录） */
-  rename: '/customer-service/folder/rename',
+  rename: '/v1/folders/rename',
   /** 文件夹里的文件列表（页码分页） */
-  fileList: '/customer-service/folder/file/list',
+  fileList: '/v1/folders/file/list',
   /** 删除文件夹（文件挪回根目录，不删文件） */
-  remove: '/customer-service/folder/delete',
+  remove: '/v1/folders/delete',
 } as const
 
 /* ==================================================================

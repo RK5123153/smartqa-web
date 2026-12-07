@@ -1,11 +1,11 @@
 /**
  * 任务队列 API（4 条）
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §任务队列
- *   `GET  /customer-service/runtime/queue/list`        任务队列总览
- *   `POST /customer-service/runtime/task/list`         列队列里的任务
- *   `POST /customer-service/runtime/task/action`       任务动作
- *   `POST /customer-service/runtime/task/purge-archived` 清理归档队列
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §任务队列
+ *   `GET  /v1/queues/list`        任务队列总览
+ *   `POST /v1/queues/task/list`         列队列里的任务
+ *   `POST /v1/queues/task/action`       任务动作
+ *   `POST /v1/queues/task/purge-archived` 清理归档队列
  *
  * ⚠️ 队列的真实宿主是 knowledge 的 RocketMQ worker，跨服务取不到指标 ——
  *    取不到时后端返回 `available: false` + 空列表，**前端不许硬编数字**。
@@ -31,13 +31,13 @@ import type {
 
 export const RUNTIME_API = {
   /** 任务队列总览（GET，无参） */
-  queueList: '/customer-service/runtime/queue/list',
+  queueList: '/v1/queues/list',
   /** 列队列里的任务（游标分页） */
-  taskList: '/customer-service/runtime/task/list',
+  taskList: '/v1/queues/task/list',
   /** 任务动作（cancel / run_now / delete） */
-  taskAction: '/customer-service/runtime/task/action',
+  taskAction: '/v1/queues/task/action',
   /** 清理归档队列 */
-  purgeArchived: '/customer-service/runtime/task/purge-archived',
+  purgeArchived: '/v1/queues/task/purge-archived',
 } as const
 
 /* ==================================================================

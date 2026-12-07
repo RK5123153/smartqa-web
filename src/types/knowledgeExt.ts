@@ -1,11 +1,11 @@
 /**
  * 知识库扩展类型 —— 文件夹树 / 任务队列 / 文档预览
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` 的
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` 的
  *   「知识库文件夹树」「任务队列」「文档与PDF预览」三节 + 对应 VO 字典。
  *
  * ⚠️ **为什么不写进 `src/types/api.d.ts`**：那份 `.d.ts` 是 A 类（老栈）契约，
- *    本轮 149 个回填接口的字段一律以 BACKFILL-API.md 的 VO 字典为准，
+ *    本轮 149 个回填接口的字段一律以 API-UNIFICATION.md 的 VO 字典为准，
  *    **禁止修改 `api.d.ts`**（其它能力在用）。
  *
  * ⚠️ **文件夹是「路径串模型」，不是文件夹表**（后端 `db/30_knowledge_folder.sql`）：
@@ -16,7 +16,7 @@
  */
 
 /* ==================================================================
- * 知识库文件夹（/customer-service/folder/**，5 条）
+ * 知识库文件夹（/v1/folders/**，5 条）
  * ================================================================== */
 
 /**
@@ -35,7 +35,7 @@ export interface FolderNodeVO {
   children: FolderNodeVO[]
 }
 
-/** `GET /customer-service/folder/tree` 出参 data */
+/** `GET /v1/folders/tree` 出参 data */
 export interface FolderTreeVO {
   /** 根目录（`folder_path` 为空/NULL）的文件数 */
   rootDocumentCount: number
@@ -45,7 +45,7 @@ export interface FolderTreeVO {
 }
 
 /**
- * `POST /customer-service/folder/move` 入参。
+ * `POST /v1/folders/move` 入参。
  *
  * ⚠️ `targetPath` 传 `""` = 移到根目录；`ids` 单批 ≤ 200。
  */
@@ -55,13 +55,13 @@ export interface FolderMoveRequest {
   targetPath: string
 }
 
-/** `POST /customer-service/folder/move` 出参 data */
+/** `POST /v1/folders/move` 出参 data */
 export interface FolderMoveResultVO {
   moved: number
 }
 
 /**
- * `POST /customer-service/folder/rename` 入参。
+ * `POST /v1/folders/rename` 入参。
  *
  * ⚠️ **实测口径**：
  * - 只带 `path` + `newName` → **原地改末段**（`a/b` + `c` → `a/c`）
@@ -78,12 +78,12 @@ export interface FolderRenameRequest {
   newPath?: string
 }
 
-/** `POST /customer-service/folder/rename` 出参 data —— 改名后的新路径 */
+/** `POST /v1/folders/rename` 出参 data —— 改名后的新路径 */
 export interface FolderRenameResultVO {
   path: string
 }
 
-/** `POST /customer-service/folder/file/list` 入参 */
+/** `POST /v1/folders/file/list` 入参 */
 export interface FolderFileListRequest {
   kbId: number
   /** `""` = 根目录 */
@@ -95,7 +95,7 @@ export interface FolderFileListRequest {
 }
 
 /**
- * `POST /customer-service/folder/file/list` 出参行。
+ * `POST /v1/folders/file/list` 出参行。
  *
  * ⚠️ **和 `MdFileVO`（`POST /file/list`）不是同一个 VO**：
  * 这里没有 `recordType` / `newFileName` / `fileSizeText` / `fileHash` / `kbId` / `uploadId`，
@@ -118,7 +118,7 @@ export interface FolderFileItemVO {
   updateTime: string | null
 }
 
-/** `POST /customer-service/folder/delete` 入参 */
+/** `POST /v1/folders/delete` 入参 */
 export interface FolderDeleteRequest {
   kbId: number
   /** 根目录删不了 → `20084` */
@@ -126,7 +126,7 @@ export interface FolderDeleteRequest {
 }
 
 /**
- * `POST /customer-service/folder/delete` 出参 data。
+ * `POST /v1/folders/delete` 出参 data。
  *
  * ⚠️ **删除文件夹不删文件**：该文件夹（含子树）里的文件**全部挪到根目录**，
  *    `movedToRoot` 就是被挪走的文件数。
@@ -136,7 +136,7 @@ export interface FolderDeleteResultVO {
 }
 
 /* ==================================================================
- * 任务队列（/customer-service/runtime/**，4 条）
+ * 任务队列（/v1/queues/**，4 条）
  * ================================================================== */
 
 /** worker 线程池运行态 */
@@ -186,7 +186,7 @@ export interface ModelRuntimeStatVO {
   limit: number
 }
 
-/** `GET /customer-service/runtime/queue/list` 出参 data */
+/** `GET /v1/queues/list` 出参 data */
 export interface RuntimeQueuesVO {
   /** 取不到指标时为 false（后端「不许硬编数字」） */
   available: boolean
@@ -202,7 +202,7 @@ export interface RuntimeQueuesVO {
 }
 
 /**
- * `POST /customer-service/runtime/task/list` 入参。
+ * `POST /v1/queues/task/list` 入参。
  *
  * ⚠️ `state` **只能是** `pending` / `active` / `completed` / `retry`
  *    （实测传 `failed` → `10001`「状态只能是 pending / active / completed / retry」）。
@@ -242,7 +242,7 @@ export interface RuntimeTaskVO {
   worker?: string | null
 }
 
-/** `POST /customer-service/runtime/task/list` 出参 data */
+/** `POST /v1/queues/task/list` 出参 data */
 export interface RuntimeTaskListVO {
   available: boolean
   tasks: RuntimeTaskVO[]
@@ -252,30 +252,30 @@ export interface RuntimeTaskListVO {
   nextCursor: string | null
 }
 
-/** `POST /customer-service/runtime/task/action` 入参 */
+/** `POST /v1/queues/task/action` 入参 */
 export interface RuntimeTaskActionRequest {
   queue: string
   taskId: string
   action: RuntimeTaskAction
 }
 
-/** `POST /customer-service/runtime/task/purge-archived` 入参 */
+/** `POST /v1/queues/task/purge-archived` 入参 */
 export interface RuntimePurgeRequest {
   queue: string
 }
 
-/** `POST /customer-service/runtime/task/purge-archived` 出参 data */
+/** `POST /v1/queues/task/purge-archived` 出参 data */
 export interface RuntimePurgeResultVO {
   success: boolean
   deleted: number
 }
 
 /* ==================================================================
- * 文档预览（/customer-service/file/{id}/**，2 条）
+ * 文档预览（/v1/files/{id}/**，2 条）
  * ================================================================== */
 
 /**
- * `GET /customer-service/file/{id}/preview` 出参 data。
+ * `GET /v1/files/{id}/preview` 出参 data。
  *
  * ⚠️ `fileType` 是**预览类型**（`markdown` / `pdf` / `text`），**不是扩展名** ——
  *    和 `ArtifactVO.fileType`（扩展名）同名不同义，别混用。

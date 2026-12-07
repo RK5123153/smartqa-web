@@ -1,13 +1,13 @@
 /**
  * 产物库 API
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §产物库（5 条，模块 smartqa-chat）
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §3.2，
  *          + `smartqa-chat/.../artifact/controller/ArtifactController.java`
  *
- * ⚠️ 本模块**不涉及操作者鉴权字段**（chat 模块）。
+ * ⚠️ **鉴权口径**：产物按归属过滤，身份**只来自 JWT**（请求层自动带 token）。
  *
  * 🔴 **下载走独立端点**：`list` 只返元数据、不返 URL，`sourcePath` 是存储相对路径
- *    （不是可访问 URL）。字节一律走 `GET /v13/artifact/download`，服务端会重新校验归属。
+ *    （不是可访问 URL）。字节一律走 `GET /v1/artifacts/download`，服务端会重新校验归属。
  */
 
 import { get, getBlob, post, unwrapEnvelope, unwrapEnvelopeWithMeta, type EnvelopeMeta } from '@/utils/request'
@@ -25,15 +25,13 @@ import type {
 
 export const ARTIFACT_API = {
   /** 产物列表（页码分页） */
-  list: '/v13/artifact/list',
+  list: '/v1/artifacts/list',
   /** 删除产物（墓碑软删，删的是这份源文件的全部版本） */
-  remove: '/v13/artifact/delete',
+  remove: '/v1/artifacts/delete',
   /** 下载产物字节（**返二进制，不走信封**） */
-  download: '/v13/artifact/download',
+  download: '/v1/artifacts/download',
   /** 产物内容预览（PDF 的 `content` 为 `null`） */
-  content: '/v13/artifact/content',
-  /** 分类扩展名白名单（返扩展名，不返类别名） */
-  categories: '/v13/artifact/categories',
+  content: '/v1/artifacts/content',
 } as const
 
 /* ==================================================================
@@ -142,10 +140,11 @@ function toQuery(locator: ArtifactLocator): Record<string, string | number> {
  * ================================================================== */
 
 /**
- * 产物列表 —— `POST /v13/artifact/list`（页码分页）。
+ * 产物列表 —— `POST /v1/artifacts/list`（页码分页）。
  *
  * ⚠️ 分页字段在**信封顶层**：`total` / `size` / `current` / `pages`（不在 `data` 里）。
  * ⚠️ 列表**不返 URL**，字节走 `downloadArtifact`。
+ * ⚠️ 列表**按归属过滤** —— 只能看到自己的产物（身份来自 token）。
  */
 export async function listArtifacts(payload: ArtifactListPayload = {}): Promise<EnvelopeMeta<Artifact[]>> {
   const res = await post<unknown>(ARTIFACT_API.list, payload)
@@ -153,19 +152,12 @@ export async function listArtifacts(payload: ArtifactListPayload = {}): Promise<
   return { ...meta, data: Array.isArray(meta.data) ? meta.data : [] }
 }
 
-/** 分类扩展名白名单 —— `GET /v13/artifact/categories`（返扩展名，不返类别名） */
-export async function getArtifactCategories(): Promise<string[]> {
-  const res = await get<unknown>(ARTIFACT_API.categories)
-  const list = unwrapEnvelope<string[]>(res)
-  return Array.isArray(list) ? list : []
-}
-
 /* ==================================================================
  * 删除
  * ================================================================== */
 
 /**
- * 删除产物 —— `POST /v13/artifact/delete`。
+ * 删除产物 —— `POST /v1/artifacts/delete`。
  *
  * ⚠️ 是**墓碑软删**：行留着（标记 deleted + 记 deleted_time），字节回收留给 GC。
  * ⚠️ 删的是**这份源文件的全部版本**（`deleted` 是实际删掉的行数）。
@@ -181,7 +173,7 @@ export async function deleteArtifact(locator: ArtifactLocator): Promise<Artifact
  * ================================================================== */
 
 /**
- * 下载产物字节 —— `GET /v13/artifact/download`（**返二进制，不走信封**）。
+ * 下载产物字节 —— `GET /v1/artifacts/download`（**返二进制，不走信封**）。
  *
  * ⚠️ 前端用 blob 收，再自己起 objectURL；**不要**对它调 `unwrapEnvelope`。
  * 错误码：`20040` 产物不存在、`20041`、`20042`。
@@ -191,7 +183,7 @@ export async function downloadArtifact(locator: ArtifactLocator): Promise<Blob> 
 }
 
 /**
- * 产物内容预览 —— `GET /v13/artifact/content`。
+ * 产物内容预览 —— `GET /v1/artifacts/content`。
  *
  * ⚠️ **PDF 的 `content` 是 `null`，不是报错** —— 调用方要自己判断，
  *    别把它当成「预览失败」。

@@ -1,5 +1,5 @@
 /**
- * 引擎类设置分区的 API —— `/v13/engine/**`
+ * 引擎类设置分区的 API —— `/v1/engines/**`
  * ---------------------------------------------------------------
  * 六个分区：Ollama / 向量库引擎 / 解析引擎 / 存储后端 / 沙箱 / 联网搜索。
  *
@@ -50,54 +50,54 @@ import type {
  * ================================================================== */
 
 /* ---------------- Ollama ---------------- */
-export const OLLAMA_STATUS = '/v13/engine/ollama/status'
-export const OLLAMA_MODEL_LIST = '/v13/engine/ollama/model/list'
-export const OLLAMA_MODEL_CHECK = '/v13/engine/ollama/model/check'
-export const OLLAMA_MODEL_DOWNLOAD = '/v13/engine/ollama/model/download'
-export const OLLAMA_DOWNLOAD_PROGRESS = '/v13/engine/ollama/download/progress'
-export const OLLAMA_DOWNLOAD_TASK_LIST = '/v13/engine/ollama/download/task/list'
+export const OLLAMA_STATUS = '/v1/engines/ollama/status'
+export const OLLAMA_MODEL_LIST = '/v1/engines/ollama/model/list'
+export const OLLAMA_MODEL_CHECK = '/v1/engines/ollama/model/check'
+export const OLLAMA_MODEL_DOWNLOAD = '/v1/engines/ollama/model/download'
+export const OLLAMA_DOWNLOAD_PROGRESS = '/v1/engines/ollama/download/progress'
+export const OLLAMA_DOWNLOAD_TASK_LIST = '/v1/engines/ollama/download/task/list'
 
 /* ---------------- 向量库引擎 ---------------- */
-export const VECTOR_STORE_TYPES = '/v13/engine/vector-store/types'
-export const VECTOR_STORE_LIST = '/v13/engine/vector-store/list'
-export const VECTOR_STORE_CREATE = '/v13/engine/vector-store/create'
-export const VECTOR_STORE_UPDATE = '/v13/engine/vector-store/update'
-export const VECTOR_STORE_DELETE = '/v13/engine/vector-store/delete'
-export const VECTOR_STORE_TEST = '/v13/engine/vector-store/test'
+export const VECTOR_STORE_TYPES = '/v1/engines/vector-store/types'
+export const VECTOR_STORE_LIST = '/v1/engines/vector-store/list'
+export const VECTOR_STORE_CREATE = '/v1/engines/vector-store/create'
+export const VECTOR_STORE_UPDATE = '/v1/engines/vector-store/update'
+export const VECTOR_STORE_DELETE = '/v1/engines/vector-store/delete'
+export const VECTOR_STORE_TEST = '/v1/engines/vector-store/test'
 
 /* ---------------- 解析引擎 ---------------- */
-export const PARSER_LIST = '/v13/engine/parser/list'
-export const PARSER_CONFIG = '/v13/engine/parser/config'
-export const PARSER_CONFIG_UPDATE = '/v13/engine/parser/config/update'
-export const PARSER_CHECK = '/v13/engine/parser/check'
-export const PARSER_RECONNECT = '/v13/engine/parser/reconnect'
+export const PARSER_LIST = '/v1/engines/parser/list'
+export const PARSER_CONFIG = '/v1/engines/parser/config'
+export const PARSER_CONFIG_UPDATE = '/v1/engines/parser/config/update'
+export const PARSER_CHECK = '/v1/engines/parser/check'
+export const PARSER_RECONNECT = '/v1/engines/parser/reconnect'
 
 /* ---------------- 存储后端 ---------------- */
-export const STORAGE_TYPES = '/v13/engine/storage/types'
-export const STORAGE_LIST = '/v13/engine/storage/list'
-export const STORAGE_CREATE = '/v13/engine/storage/create'
-export const STORAGE_UPDATE = '/v13/engine/storage/update'
-export const STORAGE_DELETE = '/v13/engine/storage/delete'
-export const STORAGE_SET_DEFAULT = '/v13/engine/storage/set-default'
-export const STORAGE_TEST = '/v13/engine/storage/test'
+export const STORAGE_TYPES = '/v1/engines/storage/types'
+export const STORAGE_LIST = '/v1/engines/storage/list'
+export const STORAGE_CREATE = '/v1/engines/storage/create'
+export const STORAGE_UPDATE = '/v1/engines/storage/update'
+export const STORAGE_DELETE = '/v1/engines/storage/delete'
+export const STORAGE_SET_DEFAULT = '/v1/engines/storage/set-default'
+export const STORAGE_TEST = '/v1/engines/storage/test'
 
 /* ---------------- 沙箱 ---------------- */
-export const SANDBOX_CONFIG_LIST = '/v13/engine/sandbox/config/list'
-export const SANDBOX_CONFIG_CREATE = '/v13/engine/sandbox/config/create'
-export const SANDBOX_CONFIG_UPDATE = '/v13/engine/sandbox/config/update'
-export const SANDBOX_CONFIG_DELETE = '/v13/engine/sandbox/config/delete'
-export const SANDBOX_CONFIG_INVENTORY = '/v13/engine/sandbox/config/inventory'
-export const SANDBOX_CHECK = '/v13/engine/sandbox/check'
-export const SANDBOX_TEMPLATE_QUERY = '/v13/engine/sandbox/template/query'
+export const SANDBOX_CONFIG_LIST = '/v1/engines/sandbox/config/list'
+export const SANDBOX_CONFIG_CREATE = '/v1/engines/sandbox/config/create'
+export const SANDBOX_CONFIG_UPDATE = '/v1/engines/sandbox/config/update'
+export const SANDBOX_CONFIG_DELETE = '/v1/engines/sandbox/config/delete'
+export const SANDBOX_CONFIG_INVENTORY = '/v1/engines/sandbox/config/inventory'
+export const SANDBOX_CHECK = '/v1/engines/sandbox/check'
+export const SANDBOX_TEMPLATE_QUERY = '/v1/engines/sandbox/template/query'
 
 /* ---------------- 联网搜索 ---------------- */
-export const WEB_SEARCH_TYPES = '/v13/engine/web-search/types'
-export const WEB_SEARCH_LIST = '/v13/engine/web-search/list'
-export const WEB_SEARCH_CREATE = '/v13/engine/web-search/create'
-export const WEB_SEARCH_UPDATE = '/v13/engine/web-search/update'
-export const WEB_SEARCH_PATCH = '/v13/engine/web-search/patch'
-export const WEB_SEARCH_DELETE = '/v13/engine/web-search/delete'
-export const WEB_SEARCH_TEST = '/v13/engine/web-search/test'
+export const WEB_SEARCH_TYPES = '/v1/engines/web-search/types'
+export const WEB_SEARCH_LIST = '/v1/engines/web-search/list'
+export const WEB_SEARCH_CREATE = '/v1/engines/web-search/create'
+export const WEB_SEARCH_UPDATE = '/v1/engines/web-search/update'
+export const WEB_SEARCH_PATCH = '/v1/engines/web-search/patch'
+export const WEB_SEARCH_DELETE = '/v1/engines/web-search/delete'
+export const WEB_SEARCH_TEST = '/v1/engines/web-search/test'
 
 /* ==================================================================
  * 内部工具
@@ -245,7 +245,8 @@ export async function listParserEngines(): Promise<ParserEngineListResult> {
 /**
  * 解析引擎连接配置。
  *
- * ⚠️ 密钥**不下发**（后端 `parserConfig()` 压根不读密钥字段），出参全是 null 或明文地址。
+ * ⚠️ 密钥**下发的是掩码**（`sk-a****yz`），**不是明文**。
+ *    出参是 26 个字段：13 字符串 + 10 布尔开关（`boolean | null`，null = 从没配过）+ 3 个密钥掩码。
  */
 export async function getParserConfig(): Promise<ParserEngineConfig> {
   const res = await get<unknown>(PARSER_CONFIG)
@@ -255,8 +256,13 @@ export async function getParserConfig(): Promise<ParserEngineConfig> {
 /**
  * 保存解析引擎连接配置（单例：改和建走同一个入口）。
  *
- * ⚠️ 后端**只搬运 13 个字符串字段**（见 `ParserEngineConfig` 的注释），
- * 布尔开关与密钥字段传了也不会落库。
+ * ⚠️ **26 个字段全搬运**：13 字符串 + 10 布尔 + 3 密钥。
+ *
+ * ⚠️ **入参类型保持 `ParserEngineConfig`（不是 Partial）** ——
+ *    前端靠「空串 / null = 不下发该字段」表达「不修改」，
+ *    后端 `putIfPresent` 会跳过 null 与空白。
+ *    布尔字段用 `putIfPresent(Map, String, Boolean)`，**只跳过 null** ——
+ *    所以**显式 `false` 会落库**（别把 false 当成「没配」）。
  */
 export async function updateParserConfig(payload: ParserEngineConfig): Promise<ParserEngineConfig> {
   const res = await post<unknown>(PARSER_CONFIG_UPDATE, payload)

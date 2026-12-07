@@ -1,7 +1,7 @@
 /**
  * 审计日志 API
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §组织成员与设置（模块 smartqa-memory）。
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §3.3（模块 smartqa-memory）。
  *
  * ⚠️ **游标分页，不是页码分页**：
  *   - 请求 `afterId` + `limit`；`afterId` 语义是「取 id **比它更小**的行」（不含等于）；
@@ -26,7 +26,7 @@ import {
 /** 路径常量 —— 全模块集中在这里，组件里不许再出现裸路径 */
 export const AUDIT_API = {
   /** 审计日志列表（游标分页） */
-  list: '/v13/audit/list',
+  list: '/v1/audit-logs/list',
 } as const
 
 /** 一页条数：后端默认 20、上限 100 */
@@ -41,7 +41,7 @@ function withOperator<T extends OperatorPayload>(payload: T): T & { operatorUser
 }
 
 /**
- * 审计日志列表 —— `POST /v13/audit/list`。
+ * 审计日志列表 —— `POST /v1/audit-logs/list`。
  *
  * @param payload 过滤条件 + 游标（`afterId`）/ 条数（`limit`）
  * @returns 游标页；`hasMore=false` 时 `nextCursor` 一定是 `"0"`

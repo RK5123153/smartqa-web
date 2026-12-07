@@ -1,15 +1,15 @@
 /**
  * 工具箱 / 模型管理 API
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §「工具箱与引擎配置」。
- * 全部端点已用 curl 实测（网关 `http://127.0.0.1:8080`），响应形状与
- * `src/types/toolbox.ts` 一一对应。
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §3.1。
+ * 响应形状与 `src/types/toolbox.ts` 一一对应。
  *
  * ⚠️ **本模块只覆盖 fe-toolbox 的范围**：
- *   `/v13/toolbox/**` + `/v13/models/{create,update,delete,credential/*}`。
- *   `/v13/engine/**` 归 fe-engine，**这里一个函数都没有**。
+ *   `/v1/browsers/**`、`/v1/mcp-services/**`、`/v1/skills/**`、`/v1/tools/**`
+ *   + `/v1/models/{create,update,delete,credential/*}`。
+ *   `/v1/engines/**` 归 fe-engine，**这里一个函数都没有**。
  *
- * ⚠️ **`GET /v13/models`（读）不在这里** —— 它由 `src/api/catalog` 的
+ * ⚠️ **`GET /v1/models`（读）不在这里** —— 它由 `src/api/catalog` 的
  *    `getModelList()` 提供，本模块**只加写接口**，不改读接口。
  *
  * ⚠️ **凭据红线**：所有 credential 端点的出参只有 `{ configured, masked }`，
@@ -56,61 +56,61 @@ import type {
 export const TOOLBOX_API = {
   /* ---- 浏览器 ---- */
   /** 浏览器连接状态 */
-  browserStatus: '/v13/toolbox/browser/status',
+  browserStatus: '/v1/browsers/status',
 
   /* ---- MCP 服务 ---- */
   /** MCP 服务列表 */
-  mcpList: '/v13/toolbox/mcp-service/list',
+  mcpList: '/v1/mcp-services/list',
   /** MCP 服务详情 */
-  mcpDetail: '/v13/toolbox/mcp-service/detail',
+  mcpDetail: '/v1/mcp-services/detail',
   /** 新建 MCP 服务 */
-  mcpCreate: '/v13/toolbox/mcp-service/create',
+  mcpCreate: '/v1/mcp-services/create',
   /** 修改 MCP 服务 */
-  mcpUpdate: '/v13/toolbox/mcp-service/update',
+  mcpUpdate: '/v1/mcp-services/update',
   /** 删除 MCP 服务 */
-  mcpDelete: '/v13/toolbox/mcp-service/delete',
+  mcpDelete: '/v1/mcp-services/delete',
   /** MCP 服务连通性测试 */
-  mcpTest: '/v13/toolbox/mcp-service/test',
+  mcpTest: '/v1/mcp-services/test',
   /** MCP 服务工具清单 */
-  mcpToolList: '/v13/toolbox/mcp-service/tool/list',
+  mcpToolList: '/v1/mcp-services/tool/list',
   /** 配置 MCP 服务凭据 */
-  mcpCredentialUpdate: '/v13/toolbox/mcp-service/credential/update',
+  mcpCredentialUpdate: '/v1/mcp-services/credential/update',
   /** 删除 MCP 服务凭据 */
-  mcpCredentialDelete: '/v13/toolbox/mcp-service/credential/delete',
+  mcpCredentialDelete: '/v1/mcp-services/credential/delete',
 
   /* ---- 技能 ---- */
   /** 技能清单（已装） */
-  skillList: '/v13/toolbox/skill/list',
+  skillList: '/v1/skills/list',
   /** 技能目录清单（已注册） */
-  skillCatalogList: '/v13/toolbox/skill/catalog/list',
+  skillCatalogList: '/v1/skills/catalog/list',
   /** 注册技能包 */
-  skillCatalogRegister: '/v13/toolbox/skill/catalog/register',
+  skillCatalogRegister: '/v1/skills/catalog/register',
   /** 安装技能 */
-  skillCatalogInstall: '/v13/toolbox/skill/catalog/install',
+  skillCatalogInstall: '/v1/skills/catalog/install',
   /** 删除技能 */
-  skillCatalogDelete: '/v13/toolbox/skill/catalog/delete',
+  skillCatalogDelete: '/v1/skills/catalog/delete',
   /** 技能包文件清单 */
-  skillFileList: '/v13/toolbox/skill/file/list',
+  skillFileList: '/v1/skills/file/list',
   /** 技能包文件内容 */
-  skillFileContent: '/v13/toolbox/skill/file/content',
+  skillFileContent: '/v1/skills/file/content',
 
   /* ---- 工具目录 ---- */
   /** 工具目录 */
-  toolsCatalog: '/v13/toolbox/tools/catalog',
+  toolsCatalog: '/v1/tools/catalog',
   /** 查询工具选择 */
-  toolsSelection: '/v13/toolbox/tools/selection',
+  toolsSelection: '/v1/tools/selection',
 
   /* ---- 模型管理（写） ---- */
   /** 新建模型 */
-  modelCreate: '/v13/models/create',
+  modelCreate: '/v1/models/create',
   /** 修改模型 */
-  modelUpdate: '/v13/models/update',
+  modelUpdate: '/v1/models/update',
   /** 删除模型 */
-  modelDelete: '/v13/models/delete',
+  modelDelete: '/v1/models/delete',
   /** 配置模型凭据 */
-  modelCredentialUpdate: '/v13/models/credential/update',
+  modelCredentialUpdate: '/v1/models/credential/update',
   /** 查询模型凭据状态 */
-  modelCredentialStatus: '/v13/models/credential/status',
+  modelCredentialStatus: '/v1/models/credential/status',
 } as const
 
 /* ==================================================================
@@ -324,7 +324,7 @@ export async function saveToolSelection(tools: string): Promise<ToolSelectionVal
 /**
  * 新建模型。
  *
- * ⚠️ **新建的模型不一定出现在 `GET /v13/models` 里**（实测）：
+ * ⚠️ **新建的模型不一定出现在 `GET /v1/models` 里**（实测）：
  * 读接口走 `AiModelCatalogService.listUsable()`，只给「provider 在
  * `application-models.yml` 里配了 key」的模型，且带 30 秒内存缓存。
  * 写接口写的是 DB，两边口径不同 —— 前端**如实提示**，不伪造列表。

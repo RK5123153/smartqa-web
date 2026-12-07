@@ -4,14 +4,17 @@
  * 后端真源：`smartqa-catalog/src/main/java/com/smartqa/catalog/controller/{ModelCatalog,Prompt,PromptTemplate}Controller.java`
  *          `smartqa-chat/src/main/java/com/smartqa/chat/controller/ChatClientController.java`（工具清单）
  *
- * ⚠️ **响应形态不一致，别搞混**：
- *   - `GET /v13/models`      → **统一信封** `{success,message,errorCode,data:[…]}`
- *   - `GET /v2/ai/tools`     → **裸数组**（无信封）
- *   - `GET /v3/ai/roles`     → **裸数组**（无信封）
- *   - `GET /v7/ai/templates` → **裸数组**（无信封）
+ * ⚠️ **响应形态不一致，别搞混**（本轮后端**不改返回形状**）：
+ *   - `GET /v1/models`                    → **统一信封** `{success,message,errorCode,data:[…]}`
+ *   - `GET /v1/chat/tools`                → **裸数组**（无信封）—— chat 服务
+ *   - `GET /v1/prompts/roles`             → **裸数组**（无信封）—— catalog 的 PromptController
+ *   - `GET /v1/prompt-templates/templates` → **裸数组**（无信封）—— catalog 的 PromptTemplateController
+ *
+ * ⚠️ **`/v1/prompts/**` 与 `/v1/prompt-templates/**` 是两个 Controller**
+ *    （`PromptController` / `PromptTemplateController`），路径不重叠，别混。
  */
 
-import { get, post, unwrapEnvelope } from '@/utils/request'
+import { get, unwrapEnvelope } from '@/utils/request'
 import type {
   ModelInfo,
   ModelListResponse,
@@ -24,17 +27,17 @@ import type {
 
 export const CATALOG_API = {
   /** 模型清单 */
-  models: '/v13/models',
+  models: '/v1/models',
   /** 工具清单（裸数组） */
-  tools: '/v2/ai/tools',
+  tools: '/v1/chat/tools',
   /** 角色说明（裸数组） */
-  roles: '/v3/ai/roles',
+  roles: '/v1/prompts/roles',
   /** 提示词模板清单（裸数组） */
-  templates: '/v7/ai/templates',
+  templates: '/v1/prompt-templates/templates',
   /** 模板详情（裸对象） */
-  template: '/v7/ai/template',
+  template: '/v1/prompt-templates/template',
   /** 提示词说明书（裸对象，不调模型） */
-  prompt: '/v3/ai/prompt',
+  prompt: '/v1/prompts',
 } as const
 
 /* ==================================================================
@@ -92,7 +95,12 @@ export async function getTemplateDetail(params: {
   return unwrapEnvelope<PromptTemplateDetail>(res)
 }
 
-/** 提示词说明书（不调模型）—— **裸对象** */
+/**
+ * 提示词说明书（不调模型）—— **裸对象**
+ *
+ * ⚠️ 后端 `PromptController.prompt()` 是 **`GET` + `@RequestParam`**（不是 POST、不是 body），
+ *    所以参数走 query。
+ */
 export async function inspectPrompt(params: {
   message?: string
   system?: string
@@ -100,6 +108,6 @@ export async function inspectPrompt(params: {
   temperature?: number
   maxTokens?: number
 }): Promise<PromptInspection> {
-  const res = await post<PromptInspection>(CATALOG_API.prompt, params)
+  const res = await get<PromptInspection>(CATALOG_API.prompt, { params })
   return unwrapEnvelope<PromptInspection>(res)
 }

@@ -35,6 +35,7 @@
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { getCurrentInstance, onUnmounted, ref, type Ref } from 'vue'
 import { ACCEPT_LANGUAGE, apiUrl, generateRequestId } from '@/utils/request'
+import { getAuthToken, isTokenExemptPath } from '@/utils/auth'
 import type {
   SseKnowledgeItem,
   SseSourceItem,
@@ -69,7 +70,7 @@ export const STREAM_EVENT = {
  * ================================================================== */
 
 export interface StreamRequestOptions {
-  /** 请求路径（相对 `/api`，如 `/chat/completion`） */
+  /** 请求路径（相对 `/api`，如 `/v1/chat/completions`） */
   url: string
   /** 请求方法，默认 POST */
   method?: 'GET' | 'POST'
@@ -147,6 +148,33 @@ function buildQuery(query?: StreamRequestOptions['query']): string {
 /** 组装请求 URL（统一 `/api` 前缀，开发期 vite 代理剥掉） */
 export function buildStreamUrl(options: StreamRequestOptions): string {
   return `${apiUrl(options.url)}${buildQuery(options.query)}`
+}
+
+/**
+ * 组装 SSE 请求头 —— 额外带 `Authorization: Bearer <token>`。
+ *
+ * ⚠️ **token 只能走请求头，不能放 query** —— URL 会进网关访问日志 / Referer / 浏览器历史。
+ *    `fetchEventSource` 支持自定义 headers，所以走头没问题。
+ *
+ * ⚠️ SSE 不经过 axios 拦截器，所以鉴权头要在这里自己拼。
+ */
+function buildStreamHeaders(
+  options: StreamRequestOptions,
+  requestId: string,
+  extra?: Record<string, string>,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: 'text/event-stream',
+    'Accept-Language': ACCEPT_LANGUAGE,
+    'X-Request-Id': requestId,
+    ...(extra || {}),
+    ...(options.headers || {}),
+  }
+  if (!isTokenExemptPath(options.url)) {
+    const token = getAuthToken()
+    if (token) headers.Authorization = `Bearer ${token}`
+  }
+  return headers
 }
 
 /* ==================================================================
@@ -231,12 +259,7 @@ export function openChatStream(
     controller.abort()
   })
 
-  const headers: Record<string, string> = {
-    Accept: 'text/event-stream',
-    'Accept-Language': ACCEPT_LANGUAGE,
-    'X-Request-Id': requestId,
-    ...(options.headers || {}),
-  }
+  const headers: Record<string, string> = buildStreamHeaders(options, requestId)
   if (method === 'POST') {
     headers['Content-Type'] = 'application/json'
   }
@@ -335,7 +358,7 @@ export function openChatStream(
 }
 
 /* ==================================================================
- * 视频 SSE（/v12/ai/text2video/stream）—— 协议不同
+ * 视频 SSE（/v1/videos/text2video/stream）—— 协议不同
  * ------------------------------------------------------------------
  * 事件名 progress / result / error，data 是**裸 JSON 对象**（不是 {v:...}）。
  * ================================================================== */
@@ -372,12 +395,7 @@ export function openVideoStream(
         idlePromise,
         fetchEventSource(url, {
           method,
-          headers: {
-            Accept: 'text/event-stream',
-            'Accept-Language': ACCEPT_LANGUAGE,
-            'X-Request-Id': requestId,
-            ...(options.headers || {}),
-          },
+          headers: buildStreamHeaders(options, requestId),
           body: method === 'POST' ? JSON.stringify(options.body ?? {}) : null,
           signal: controller.signal,
           openWhenHidden: true,
@@ -456,7 +474,7 @@ export interface UseStreamResult {
  *
  * ```ts
  * const { content, reasoning, error, isStreaming, send, abort } = useStream()
- * await send({ url: '/chat/completion', body: { message: '你好', chatId } })
+ * await send({ url: '/v1/chat/completions', body: { message: '你好', chatId } })
  * ```
  */
 export function useStream(): UseStreamResult {

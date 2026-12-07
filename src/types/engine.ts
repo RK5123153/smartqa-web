@@ -1,7 +1,7 @@
 /**
- * 引擎类设置分区的类型 —— `/v13/engine/**`
+ * 引擎类设置分区的类型 —— `/v1/engines/**`
  * ---------------------------------------------------------------
- * 字段以 `smartqa-service/docs/BACKFILL-API.md` 的「工具箱与引擎配置 → VO 字典」为准，
+ * 字段以 `smartqa-service/docs/API-UNIFICATION.md` 的「工具箱与引擎配置 → VO 字典」为准，
  * 并已用 curl 对着运行中的网关（`http://127.0.0.1:8080/api`）逐个实测过响应形状。
  *
  * ⚠️ **凭据红线 —— 出参永远拿不到明文**：
@@ -40,7 +40,7 @@ export interface EngineFieldSchema {
   immutable: boolean | null
 }
 
-/** `POST /v13/engine/<分区>/delete` 的请求 —— `EngineIdReqVO` */
+/** `POST /v1/engines/<分区>/delete` 的请求 —— `EngineIdReqVO` */
 export interface EngineIdReq {
   id: string
 }
@@ -96,7 +96,7 @@ export interface CredentialField {
  * Ollama
  * ================================================================== */
 
-/** `GET /v13/engine/ollama/status` —— `OllamaStatusVO` */
+/** `GET /v1/engines/ollama/status` —— `OllamaStatusVO` */
 export interface OllamaStatus {
   /** 能不能连上；连不上也是 HTTP 200 正常返回 */
   available: boolean
@@ -106,7 +106,7 @@ export interface OllamaStatus {
   baseUrl: string | null
 }
 
-/** `POST /v13/engine/ollama/model/list` 的单项 —— `OllamaModelVO` */
+/** `POST /v1/engines/ollama/model/list` 的单项 —— `OllamaModelVO` */
 export interface OllamaModel {
   name: string
   /** 字节数 */
@@ -116,12 +116,12 @@ export interface OllamaModel {
   modifiedAt: string | null
 }
 
-/** `POST /v13/engine/ollama/model/check` 的请求 —— `OllamaModelCheckReqVO` */
+/** `POST /v1/engines/ollama/model/check` 的请求 —— `OllamaModelCheckReqVO` */
 export interface OllamaModelCheckReq {
   models: string[]
 }
 
-/** `POST /v13/engine/ollama/model/download` 的请求 —— `OllamaDownloadReqVO` */
+/** `POST /v1/engines/ollama/model/download` 的请求 —— `OllamaDownloadReqVO` */
 export interface OllamaDownloadReq {
   modelName: string
 }
@@ -145,7 +145,7 @@ export interface DownloadTask {
  * 向量库引擎
  * ================================================================== */
 
-/** `GET /v13/engine/vector-store/types` 的单项 —— `VectorStoreTypeInfoVO` */
+/** `GET /v1/engines/vector-store/types` 的单项 —— `VectorStoreTypeInfoVO` */
 export interface VectorStoreTypeInfo {
   type: string
   displayName: string
@@ -153,10 +153,12 @@ export interface VectorStoreTypeInfo {
   indexFields: EngineFieldSchema[]
 }
 
-/** `POST /v13/engine/vector-store/list` 的单项 —— `VectorStoreEntityVO` */
+/** `POST /v1/engines/vector-store/list` 的单项 —— `VectorStoreEntityVO` */
 export interface VectorStoreEntity {
   id: string
   name: string
+  /** 说明（后端 `VectorStoreEntityVO` 已补出参）—— 老数据可能是 null */
+  description?: string | null
   /** 对应类型元数据里的 `type` */
   engineType: string | null
   /** ⚠️ 敏感字段在这里是**掩码串**，不是明文 */
@@ -184,7 +186,7 @@ export interface ParserEngineInfo {
 }
 
 /**
- * `GET /v13/engine/parser/list` 与 `POST /v13/engine/parser/check` 的响应
+ * `GET /v1/engines/parser/list` 与 `POST /v1/engines/parser/check` 的响应
  *
  * ⚠️ 两者形状完全一样：`check` 是「用草稿参数重算一遍可用性」。
  */
@@ -197,14 +199,59 @@ export interface ParserEngineListResult {
 }
 
 /**
- * `GET /v13/engine/parser/config` 的响应 —— `ParserEngineConfigVO`
+ * `ParserEngineConfig` 里 **13 个普通字符串字段**的键（**不含** 3 个密钥）。
  *
- * ⚠️ **只有这 13 个字符串字段会真正落库**（后端 `parser/config/update` 只搬运它们）。
- * VO 里其余的布尔开关（`mineruEnableFormula` 等）与三个密钥字段
- * （`mineruApiKey` / `mineruServerApiKey` / `paddleocrVlCloudToken`）
- * **后端既不读也不写**，前端不要渲染，否则会让人以为保存生效了。
+ * ⚠️ 表单只编辑这 13 个 —— 用 `keyof ParserEngineConfig` 会把布尔开关和密钥也捞进来，
+ *    表单的 `Record<..., string>` 就对不上了。表单层请用这个联合类型。
+ */
+export type ParserEngineConfigStringKey =
+  | 'docreaderAddr'
+  | 'docreaderTransport'
+  | 'mineruEndpoint'
+  | 'mineruTier'
+  | 'mineruModel'
+  | 'mineruEffort'
+  | 'mineruVlmServerUrl'
+  | 'mineruParseMethod'
+  | 'mineruLanguage'
+  | 'mineruCloudModel'
+  | 'mineruCloudLanguage'
+  | 'paddleocrVlEndpoint'
+  | 'paddleocrVlCloudModel'
+
+/** `ParserEngineConfig` 里 **10 个布尔开关**的键（三态：`boolean | null`） */
+export type ParserEngineConfigBoolKey =
+  | 'mineruEnableFormula'
+  | 'mineruEnableTable'
+  | 'mineruEnableOcr'
+  | 'mineruCloudEnableFormula'
+  | 'mineruCloudEnableTable'
+  | 'mineruCloudEnableOcr'
+  | 'paddleocrVlUseSealRecognition'
+  | 'paddleocrVlUseChartRecognition'
+  | 'paddleocrVlCloudUseSealRecognition'
+  | 'paddleocrVlCloudUseChartRecognition'
+
+/** `ParserEngineConfig` 里 **3 个密钥字段**的键（读回来是掩码） */
+export type ParserEngineConfigSecretKey =
+  | 'mineruApiKey'
+  | 'mineruServerApiKey'
+  | 'paddleocrVlCloudToken'
+
+/**
+ * `GET /v1/engines/parser/config` 的响应 —— `ParserEngineConfigVO`（26 个字段）
+ * 后端读写两侧**已补齐**：13 个字符串 + 10 个布尔开关 + 3 个密钥字段，全部搬运。
+ *
+ * ⚠️ **布尔字段是三态（`boolean | null`）**，不能压成 `boolean` ——
+ *    后端靠 `null` 区分「**从没配过**」和「**显式关掉**」，前端也得能表达这个区别。
+ *    写侧 `putIfPresent(Map, String, Boolean)` **只跳过 null**，所以**显式 `false` 会落库**。
+ *
+ * ⚠️ **密钥字段下发的是掩码**（`sk-a****yz`），不是明文。
+ *    写侧会把明文摘进凭据表、config 里只留掩码；**回传含 `****` 的值会被跳过**，
+ *    所以原样回传掩码是安全的 —— 但更稳妥的做法是**不回传**（传 null 表示不修改）。
  */
 export interface ParserEngineConfig {
+  /* ---- 13 个字符串 ---- */
   docreaderAddr: string | null
   docreaderTransport: string | null
   mineruEndpoint: string | null
@@ -218,14 +265,44 @@ export interface ParserEngineConfig {
   mineruCloudLanguage: string | null
   paddleocrVlEndpoint: string | null
   paddleocrVlCloudModel: string | null
+
+  /* ---- 10 个布尔开关（三态：null = 从没配过） ---- */
+  /** 本地 MinerU：公式识别 */
+  mineruEnableFormula: boolean | null
+  /** 本地 MinerU：表格识别 */
+  mineruEnableTable: boolean | null
+  /** 本地 MinerU：OCR */
+  mineruEnableOcr: boolean | null
+  /** 云端 MinerU：公式识别 */
+  mineruCloudEnableFormula: boolean | null
+  /** 云端 MinerU：表格识别 */
+  mineruCloudEnableTable: boolean | null
+  /** 云端 MinerU：OCR */
+  mineruCloudEnableOcr: boolean | null
+  /** PaddleOCR-VL：印章识别 */
+  paddleocrVlUseSealRecognition: boolean | null
+  /** PaddleOCR-VL：图表识别 */
+  paddleocrVlUseChartRecognition: boolean | null
+  /** PaddleOCR-VL 云端：印章识别 */
+  paddleocrVlCloudUseSealRecognition: boolean | null
+  /** PaddleOCR-VL 云端：图表识别 */
+  paddleocrVlCloudUseChartRecognition: boolean | null
+
+  /* ---- 3 个密钥（读回来是掩码，不是明文） ---- */
+  /** MinerU 云端 API Key */
+  mineruApiKey: string | null
+  /** MinerU 服务端 API Key */
+  mineruServerApiKey: string | null
+  /** PaddleOCR-VL 云端 Token */
+  paddleocrVlCloudToken: string | null
 }
 
-/** `POST /v13/engine/parser/reconnect` 的请求 —— `ParserReconnectReqVO`（地址必填） */
+/** `POST /v1/engines/parser/reconnect` 的请求 —— `ParserReconnectReqVO`（地址必填） */
 export interface ParserReconnectReq {
   addr: string
 }
 
-/** `POST /v13/engine/parser/reconnect` 的响应 —— `{ msg }` */
+/** `POST /v1/engines/parser/reconnect` 的响应 —— `{ msg }` */
 export interface ParserReconnectResult {
   msg?: string
   [key: string]: unknown
@@ -254,11 +331,13 @@ export interface StorageBackendConfig {
   tempRegion: string | null
 }
 
-/** `POST /v13/engine/storage/list` 的单项 —— `StorageBackendVO` */
+/** `POST /v1/engines/storage/list` 的单项 —— `StorageBackendVO` */
 export interface StorageBackend {
   id: string
   tenantId: number | null
   name: string
+  /** 说明（后端 `StorageBackendVO` 已补出参）—— 老数据可能是 null */
+  description?: string | null
   provider: string | null
   config: StorageBackendConfig
   source: string | null
@@ -269,7 +348,7 @@ export interface StorageBackend {
 }
 
 /**
- * `POST /v13/engine/storage/list` 的响应
+ * `POST /v1/engines/storage/list` 的响应
  *
  * ⚠️ `StorageBackendVO` **没有** `isDefault` 字段 —— 默认后端只能从
  * `defaultStorageBackendId` 认（没设默认时这个键整个不存在）。
@@ -306,7 +385,7 @@ export interface SandboxConfigRecord {
   updatedAt: string | null
 }
 
-/** `POST /v13/engine/sandbox/config/list` 的响应 */
+/** `POST /v1/engines/sandbox/config/list` 的响应 */
 export interface SandboxConfigListResult {
   sandboxConfigs: SandboxConfigRecord[]
 }
@@ -332,7 +411,7 @@ export interface SandboxCheckReq {
 }
 
 /**
- * `POST /v13/engine/sandbox/check` 的响应（**原样展示**）
+ * `POST /v1/engines/sandbox/check` 的响应（**原样展示**）
  *
  * ⚠️ smartqa 目前没有沙箱运行时，后端恒返回 `ok=false` + 空 `checks`。
  */
@@ -343,7 +422,7 @@ export interface SandboxCheckResult {
   capabilities: EngineConfigMap
 }
 
-/** `POST /v13/engine/sandbox/template/query` 的响应（**原样展示**） */
+/** `POST /v1/engines/sandbox/template/query` 的响应（**原样展示**） */
 export interface SandboxTemplateQueryResult {
   templates: unknown[]
   /** 有没有沙箱运行时；当前恒为 false */
@@ -351,7 +430,7 @@ export interface SandboxTemplateQueryResult {
 }
 
 /**
- * `GET /v13/engine/sandbox/config/inventory` 的响应（**原样展示**）
+ * `GET /v1/engines/sandbox/config/inventory` 的响应（**原样展示**）
  *
  * ⚠️ `unverifiable=true` 表示「查不到」—— 后端如实说查不到，
  * 前端**不要**把 `sandboxCount: 0` 当成「沙箱都被清了」。
@@ -367,7 +446,7 @@ export interface SandboxInventory {
  * 联网搜索
  * ================================================================== */
 
-/** `GET /v13/engine/web-search/types` 的单项 —— `WebSearchProviderTypeInfoVO` */
+/** `GET /v1/engines/web-search/types` 的单项 —— `WebSearchProviderTypeInfoVO` */
 export interface WebSearchProviderTypeInfo {
   id: string
   name: string
@@ -381,7 +460,7 @@ export interface WebSearchProviderTypeInfo {
   clients: string[]
 }
 
-/** `POST /v13/engine/web-search/list` 的单项 —— `WebSearchProviderVO` */
+/** `POST /v1/engines/web-search/list` 的单项 —— `WebSearchProviderVO` */
 export interface WebSearchProvider {
   id: string
   tenantId: number | null

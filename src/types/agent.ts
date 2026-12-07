@@ -1,11 +1,11 @@
 /**
  * 智能体（Agent）接口类型
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` 的「智能体（13 条）」+「智能体 → VO 字典」，
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` 的「智能体（13 条）」+「智能体 → VO 字典」，
  *          以及 `smartqa-catalog/.../agent/model/vo/agent/*.java`（字段以源码为准）。
  *
  * ⚠️ **三个必须记住的口径**：
- *   1. `disabledByMe` 是「对本人停用」，**≠ 全局 `enabled`** —— `POST /v13/agent/toggle` 改的是前者。
+ *   1. `disabledByMe` 是「对本人停用」，**≠ 全局 `enabled`** —— `POST /v1/agents/toggle` 改的是前者。
  *   2. `lastUsedAt` 列存在，但**后端目前没有任何代码写它** ——「最近使用」tab 会一直是空的。
  *   3. `AgentConfig` 是**全指针语义**：没带的字段 = 保留原值（不是置空），
  *      所以所有字段都是可选的，前端不要用 `null` 表达「没改」。
@@ -21,7 +21,7 @@
 /** 运行模式：quick-answer（RAG 直答）| smart-reasoning（ReAct 调工具） */
 export type AgentMode = 'quick-answer' | 'smart-reasoning'
 
-/** 智能体类型（与 `GET /v13/agent/type-presets` 的预设 ID 一一对应） */
+/** 智能体类型（与 `GET /v1/agents/type-presets` 的预设 ID 一一对应） */
 export type AgentType = 'rag-qa' | 'wiki-qa' | 'hybrid-rag-wiki' | 'data-analysis' | 'custom'
 
 /** 知识库 / MCP / 技能的选择模式 */
@@ -145,7 +145,7 @@ export interface AgentConfig {
   fallbackStrategy?: AgentFallbackStrategy | null
   /** 兜底固定回复 */
   fallbackResponse?: string | null
-  /** 开场推荐问题 —— `POST /v13/agent/suggested-questions` 返回的就是它 */
+  /** 开场推荐问题 —— `POST /v1/agents/suggested-questions` 返回的就是它 */
   starterQuestions?: string[] | null
 }
 

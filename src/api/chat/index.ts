@@ -4,6 +4,13 @@
  * 后端真源：`smartqa-memory/src/main/java/com/smartqa/memory/controller/{NewChat,ChatList,ChatMessage,ChatDelete,ChatSummary,ChatTurn}Controller.java`
  *          `smartqa-chat/src/main/java/com/smartqa/chat/controller/ChatClientController.java`（反馈）
  *
+ * ⚠️ **`/v1/chats/**` 与 `/v1/chat/**` 只差一个字母，极易写错**：
+ *   - `/v1/chats/**` → **memory 服务**（会话管理：`new` / `list` / `delete` /
+ *     `message/list` / `summary/rename` / `{uuid}` / `{uuid}/last-turn`）
+ *   - `/v1/chat/**`  → **chat 服务**（`tools` / `feedback` / `completions`）
+ *
+ * ⚠️ **鉴权口径**：会话按归属过滤，身份**只来自 JWT**（请求层自动带 token）。
+ *
  * 全部走网关，路径相对 `/api`（开发期 vite 代理剥掉前缀）。
  */
 
@@ -39,7 +46,7 @@ import type {
 
 /** 新建会话 —— 返回的 `uuid` 就是 chatId */
 export async function newChat(params: NewChatRequest): Promise<NewChatResponse> {
-  const res = await post<unknown>('/chat/new', params)
+  const res = await post<unknown>('/v1/chats/new', params)
   return unwrapEnvelope<NewChatResponse>(res)
 }
 
@@ -51,7 +58,7 @@ export async function newChat(params: NewChatRequest): Promise<NewChatResponse> 
 export async function getChatList(
   params: FindChatListRequest = {},
 ): Promise<EnvelopeMeta<FindChatListItem[]>> {
-  const res = await post<FindChatListResponse>('/chat/list', params)
+  const res = await post<FindChatListResponse>('/v1/chats/list', params)
   return unwrapEnvelopeWithMeta<FindChatListItem[]>(res)
 }
 
@@ -63,7 +70,7 @@ export async function getChatList(
 export async function getMessageList(
   params: FindChatHistoryMessageRequest,
 ): Promise<EnvelopeMeta<FindChatHistoryMessageItem[]> & { totalTurns?: number }> {
-  const res = await post<FindChatHistoryMessageResponse>('/chat/message/list', params)
+  const res = await post<FindChatHistoryMessageResponse>('/v1/chats/message/list', params)
   const meta = unwrapEnvelopeWithMeta<FindChatHistoryMessageItem[]>(res)
   const totalTurns = (res as FindChatHistoryMessageResponse | undefined)?.totalTurns
   return { ...meta, totalTurns }
@@ -71,13 +78,13 @@ export async function getMessageList(
 
 /** 全量归档（无分页） */
 export async function getChatArchive(chatId: string): Promise<FindChatHistoryMessageItem[]> {
-  const res = await get<unknown>(`/v13/chats/${encodeURIComponent(chatId)}`)
+  const res = await get<unknown>(`/v1/chats/${encodeURIComponent(chatId)}`)
   return unwrapEnvelope<FindChatHistoryMessageItem[]>(res)
 }
 
 /** 彻底删除会话（会话行 + 消息 + 记忆窗口） */
 export async function deleteChat(params: DeleteChatRequest): Promise<DeleteChatResponse> {
-  const res = await post<unknown>('/chat/delete', params)
+  const res = await post<unknown>('/v1/chats/delete', params)
   return unwrapEnvelope<DeleteChatResponse>(res)
 }
 
@@ -85,13 +92,13 @@ export async function deleteChat(params: DeleteChatRequest): Promise<DeleteChatR
 export async function softDeleteChat(
   chatId: string,
 ): Promise<{ uuid: string; deleted: boolean }> {
-  const res = await del<unknown>(`/v13/chats/${encodeURIComponent(chatId)}`)
+  const res = await del<unknown>(`/v1/chats/${encodeURIComponent(chatId)}`)
   return unwrapEnvelope<{ uuid: string; deleted: boolean }>(res)
 }
 
 /** 重命名会话摘要（侧边栏标题） */
 export async function renameChat(params: RenameChatRequest): Promise<RenameChatResponse> {
-  const res = await post<unknown>('/chat/summary/rename', params)
+  const res = await post<unknown>('/v1/chats/summary/rename', params)
   return unwrapEnvelope<RenameChatResponse>(res)
 }
 
@@ -101,7 +108,7 @@ export async function renameChat(params: RenameChatRequest): Promise<RenameChatR
  * 拿到 2xx 之后再重发同一个提问：不回滚的话模型会在旧答案上改写，而不是换一个答案。
  */
 export async function rollbackLastTurn(chatId: string): Promise<RollbackTurnResponse> {
-  const res = await del<unknown>(`/chat/${encodeURIComponent(chatId)}/last-turn`)
+  const res = await del<unknown>(`/v1/chats/${encodeURIComponent(chatId)}/last-turn`)
   return unwrapEnvelope<RollbackTurnResponse>(res)
 }
 
@@ -115,6 +122,6 @@ export async function rollbackLastTurn(chatId: string): Promise<RollbackTurnResp
  * ⚠️ 老接口：**裸对象**，无信封；永远 HTTP 200（失败也返回 `{ok:false, message}`）。
  */
 export async function submitFeedback(params: FeedbackRequest): Promise<FeedbackResponse> {
-  const res = await post<FeedbackResponse>('/v2/ai/feedback', params)
+  const res = await post<FeedbackResponse>('/v1/chat/feedback', params)
   return unwrapEnvelope<FeedbackResponse>(res)
 }

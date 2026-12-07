@@ -1,7 +1,7 @@
 /**
  * 产物库类型
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §产物库（5 条，模块 smartqa-chat）
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §产物库（5 条，模块 smartqa-chat）
  *          + `smartqa-chat/.../model/vo/artifact/*.java`
  *
  * 🔴 **本文件里有两个 `fileType`，含义完全不同，不要混用**：
@@ -15,7 +15,7 @@
  * 列表项
  * ================================================================== */
 
-/** 产物列表项 —— `POST /v13/artifact/list` 的一行 */
+/** 产物列表项 —— `POST /v1/artifacts/list` 的一行 */
 export interface Artifact {
   /** 产物主键 */
   id: number
@@ -39,7 +39,7 @@ export interface Artifact {
   fileSize: number | null
   /**
    * ⚠️ **存储相对路径，不是可访问 URL** —— 列表不返 URL，
-   * 字节一律走 `GET /v13/artifact/download`（服务端重新校验归属）。
+   * 字节一律走 `GET /v1/artifacts/download`（服务端重新校验归属）。
    */
   sourcePath: string | null
   /** 创建时间（ISO-8601 字符串，后端 `java.time.Instant`） */
@@ -60,7 +60,7 @@ export interface ArtifactPageQuery {
   size?: number
 }
 
-/** `POST /v13/artifact/list` 入参 */
+/** `POST /v1/artifacts/list` 入参 */
 export interface ArtifactListPayload extends ArtifactPageQuery {
   /** 关键字（最长 200） */
   keyword?: string
@@ -88,7 +88,7 @@ export interface ArtifactLocator {
  * 响应
  * ================================================================== */
 
-/** `POST /v13/artifact/delete` 出参 —— 墓碑软删，删的是这份源文件的全部版本 */
+/** `POST /v1/artifacts/delete` 出参 —— 墓碑软删，删的是这份源文件的全部版本 */
 export interface ArtifactDeleteResult {
   /** 被删的文件名 */
   fileName: string | null
@@ -97,7 +97,7 @@ export interface ArtifactDeleteResult {
 }
 
 /**
- * `GET /v13/artifact/content` 出参 —— 产物文本内容（预览用）。
+ * `GET /v1/artifacts/content` 出参 —— 产物文本内容（预览用）。
  *
  * ⚠️ **PDF 的 `content` 是 `null`，不是报错**；
  *    `docx` / `xlsx` / `pptx` / 图片 → 错误码 `20046`（能下载，不能在线看）。

@@ -4,12 +4,16 @@
  * 后端真源：`smartqa-media/src/main/java/com/smartqa/media/controller/{Speech,Multimodal,Text2Img,Text2Video,Text2Audio}Controller.java`
  *
  * ⚠️ **响应形态不一致**：
- *   - `POST /v2/ai/speech`      → **二进制 audio/mpeg**（不是 JSON！别去 res.json()）
- *   - `GET  /v11/ai/voices`     → **裸数组**
- *   - `GET|POST /v10/ai/text2img`   → **裸对象**
- *   - `GET|POST /v11/ai/text2audio` → **裸对象**
- *   - `GET|POST /v12/ai/text2video` → **裸对象**（含 taskId，用 `/v12/ai/task/{taskId}` 轮询）
- *   - `GET|POST /v9/ai/generateStream` → **SSE**（用 `openChatStream`，见 `api/chat/streame.ts`）
+ *   - `POST /v1/speeches`      → **二进制 audio/mpeg**（不是 JSON！别去 res.json()）
+ *   - `GET  /v1/audios/voices`     → **裸数组**
+ *   - `GET|POST /v1/images/text2img`   → **裸对象**
+ *   - `GET|POST /v1/audios/text2audio` → **裸对象**
+ *   - `GET|POST /v1/videos/text2video` → **裸对象**（含 taskId，用 `/v1/videos/task/{taskId}` 轮询）
+ *   - `GET|POST /v1/multimodal-chats/generateStream` → **SSE**（用 `openChatStream`，见 `api/chat/streame.ts`）
+ *
+ * ⚠️ **SSE 的鉴权**：SSE 不走 axios 拦截器，`Authorization: Bearer <token>`
+ *    由 `api/chat/streame.ts` 的 `buildStreamHeaders()` 自己拼 —— token **只能走请求头**，
+ *    不能放 query（URL 会进日志 / Referer / 浏览器历史）。
  */
 
 import { get, getBlob, post, unwrapEnvelope } from '@/utils/request'
@@ -28,21 +32,21 @@ import type {
 
 export const MEDIA_API = {
   /** TTS（返回 audio/mpeg） */
-  speech: '/v2/ai/speech',
+  speech: '/v1/speeches',
   /** 看图说话 SSE */
-  visionStream: '/v9/ai/generateStream',
+  visionStream: '/v1/multimodal-chats/generateStream',
   /** 文生图 */
-  text2img: '/v10/ai/text2img',
+  text2img: '/v1/images/text2img',
   /** 文生音频 */
-  text2audio: '/v11/ai/text2audio',
+  text2audio: '/v1/audios/text2audio',
   /** 音色清单（裸数组） */
-  voices: '/v11/ai/voices',
+  voices: '/v1/audios/voices',
   /** 文生视频 */
-  text2video: '/v12/ai/text2video',
+  text2video: '/v1/videos/text2video',
   /** 文生视频 SSE */
-  videoStream: '/v12/ai/text2video/stream',
+  videoStream: '/v1/videos/text2video/stream',
   /** 视频任务查询 */
-  videoTask: (taskId: string) => `/v12/ai/task/${encodeURIComponent(taskId)}`,
+  videoTask: (taskId: string) => `/v1/videos/task/${encodeURIComponent(taskId)}`,
 } as const
 
 /* ==================================================================
@@ -140,12 +144,12 @@ export function buildVisionStreamQuery(params: VisionGenerateQuery): Record<stri
 
 /** 看图说话（同步，非流式）—— 返回纯文本 */
 export async function visionGenerate(params: VisionGenerateQuery): Promise<string> {
-  const res = await get<string>('/v9/ai/generate', { params })
+  const res = await get<string>('/v1/multimodal-chats/generate', { params })
   return res as unknown as string
 }
 
 /** 图片二进制（文生图落盘后的访问路径） */
 export function getImageBlob(nameOrPath: string): Promise<Blob> {
-  const path = nameOrPath.startsWith('/') ? nameOrPath : `/v10/ai/image/${nameOrPath}`
+  const path = nameOrPath.startsWith('/') ? nameOrPath : `/v1/images/${nameOrPath}`
   return getBlob(path)
 }

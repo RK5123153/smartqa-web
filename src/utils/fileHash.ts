@@ -3,7 +3,7 @@
  * ---------------------------------------------------------------
  * ⚠️ **为什么自己实现**：浏览器的 `crypto.subtle.digest` **不支持 MD5**
  *    （WebCrypto 只认 SHA-1 / SHA-256 / SHA-384 / SHA-512）。
- *    后端 `POST /customer-service/file/check` 的 `fileMd5` 字段要的就是 MD5，
+ *    后端 `POST /v1/files/check` 的 `fileMd5` 字段要的就是 MD5，
  *    所以这里放一份纯 JS 实现（RFC 1321）。
  *
  * 大文件用**分块读取**（默认 4MB 一块），避免一次性把整个文件读进内存。

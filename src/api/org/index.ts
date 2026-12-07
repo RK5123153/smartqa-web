@@ -1,16 +1,15 @@
 /**
  * 组织 / 组织成员 / 加入申请 / 智能体共享 API
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-memory` 的 `OrganizationController`（`/v13/org/**`，21 个端点）。
- * 契约见 `smartqa-service/docs/BACKFILL-API.md` 的「组织成员与设置」。
+ * 后端真源：`smartqa-memory` 的 `OrganizationController`（`/v1/organizations/**`，21 个端点）。
+ * 契约见 `smartqa-service/docs/API-UNIFICATION.md` §3.3。
  *
- * ⚠️ **鉴权口径**：本轮后端**没有鉴权层**，「当前操作者是谁」由**请求体字段
- *    `operatorUserId`**（字符串）决定，缺省 `default-user`。
- *    ⚠️ 和 catalog（`/v13/agent/**`）那套「请求头 `X-User-Id`，缺省 0」**不是一回事**，
- *    接上鉴权后两者都会改成从会话取。
+ * ⚠️ **鉴权口径**：身份**只来自 JWT**（请求层自动带 `Authorization: Bearer <token>`）。
+ *    ⚠️ 请求体里的 `operatorUserId` 字段**保留但服务端已忽略** —— 前端照传不报错，
+ *    但**别指望传它能切身份**（那是自我提权漏洞，后端已堵死）。
  *
- * ⚠️ **本模块只做 `/v13/org/**`**。`/v13/tenant/**`、`/v13/member/**`（空间成员）、
- *    `/v13/settings/**`、`/v13/apikey/**`、`/v13/audit/**` 归 fe-settings-org。
+ * ⚠️ **本模块只做 `/v1/organizations/**`**。`/v1/tenants/**`、`/v1/members/**`（空间成员）、
+ *    `/v1/settings/**`、`/v1/api-keys/**`、`/v1/audit-logs/**` 归 fe-settings-org。
  *
  * ⚠️ **分页字段在信封顶层**（`total` / `size` / `current` / `pages`），`data` 只是数组
  *    —— 统一用 `unwrapEnvelopeWithMeta` 拆，不要自己解包。
@@ -57,58 +56,57 @@ import {
 
 export const ORG_API = {
   /** 组织列表（scope: all / mine / shared + keyword，页码分页） */
-  list: '/v13/org/list',
+  list: '/v1/organizations/list',
   /** 组织详情 */
-  detail: '/v13/org/detail',
+  detail: '/v1/organizations/detail',
   /** 新建组织（创建者自动成为 admin） */
-  create: '/v13/org/create',
+  create: '/v1/organizations/create',
   /** 更新组织（只有 admin；null 字段保持原值） */
-  update: '/v13/org/update',
+  update: '/v1/organizations/update',
   /** 删除组织（只有 owner；还有别的成员报 20063） */
-  remove: '/v13/org/delete',
+  remove: '/v1/organizations/delete',
   /** 重新生成邀请码（只有 admin） */
-  inviteCode: '/v13/org/invite-code',
+  inviteCode: '/v1/organizations/invite-code',
   /** 预览邀请码对应的组织（GET，参数走 query） */
-  preview: '/v13/org/preview',
+  preview: '/v1/organizations/preview',
   /** 搜索可加入的组织（只搜 searchable=true） */
-  search: '/v13/org/search',
+  search: '/v1/organizations/search',
   /** 组织成员列表（不是成员报 20069） */
-  memberList: '/v13/org/member/list',
+  memberList: '/v1/organizations/member/list',
   /** 邀请组织成员（幂等：已是成员则更新角色） */
-  memberInvite: '/v13/org/member/invite',
+  memberInvite: '/v1/organizations/member/invite',
   /** 改组织成员角色（降级最后一个 admin 报 20067） */
-  memberUpdateRole: '/v13/org/member/update-role',
+  memberUpdateRole: '/v1/organizations/member/update-role',
   /** 移除组织成员（移除最后一个 admin 报 20067） */
-  memberDelete: '/v13/org/member/delete',
+  memberDelete: '/v1/organizations/member/delete',
   /** 用邀请码加入组织（开了「需审批」就只提交申请） */
-  join: '/v13/org/join',
+  join: '/v1/organizations/join',
   /** 按组织 ID 申请加入 */
-  joinById: '/v13/org/join-by-id',
+  joinById: '/v1/organizations/join-by-id',
   /** 退出组织（最后一个 admin / 创建者不能退，报 20067 / 20069） */
-  leave: '/v13/org/leave',
+  leave: '/v1/organizations/leave',
   /** 加入 / 升级申请列表（只有 admin） */
-  joinRequestList: '/v13/org/join-request/list',
+  joinRequestList: '/v1/organizations/join-request/list',
   /** 审批加入申请（通过就把申请人加进成员表） */
-  joinRequestReview: '/v13/org/join-request/review',
+  joinRequestReview: '/v1/organizations/join-request/review',
   /** 申请升级角色（和加入申请共用一张表） */
-  requestUpgrade: '/v13/org/request-upgrade',
+  requestUpgrade: '/v1/organizations/request-upgrade',
   /** 组织共享的智能体列表 */
-  agentShareList: '/v13/org/agent-share/list',
+  agentShareList: '/v1/organizations/agent-share/list',
   /** 共享智能体到组织（重复共享报 20038） */
-  agentShareCreate: '/v13/org/agent-share/create',
+  agentShareCreate: '/v1/organizations/agent-share/create',
   /** 取消智能体共享（记录不存在报 20037） */
-  agentShareDelete: '/v13/org/agent-share/delete',
+  agentShareDelete: '/v1/organizations/agent-share/delete',
   /** 搜索可邀请的空间（⚠️ q 必填） */
-  tenantSearch: '/v13/org/tenant-search',
+  tenantSearch: '/v1/organizations/tenant-search',
 } as const
 
 /**
- * ⚠️ **只读借调**：`POST /v13/agent/list`（智能体本体归 fe-agents 负责）。
- * 这里只给「共享智能体到组织」的选择器拿候选，**不实现任何 `/v13/agent/**` 的写能力**。
- * 鉴权口径也不同：catalog 走请求头 `X-User-Id`（缺省 0），不是请求体 `operatorUserId`。
+ * ⚠️ **只读借调**：`POST /v1/agents/list`（智能体本体归 fe-agents 负责）。
+ * 这里只给「共享智能体到组织」的选择器拿候选，**不实现任何 `/v1/agents/**` 的写能力**。
  */
 export const AGENT_PICKER_API = {
-  list: '/v13/agent/list',
+  list: '/v1/agents/list',
 } as const
 
 /* ==================================================================
@@ -336,13 +334,13 @@ export async function searchInvitableTenants(
  * ================================================================== */
 
 /**
- * 智能体选择器的候选 —— 只读借调 `POST /v13/agent/list`。
+ * 智能体选择器的候选 —— 只读借调 `POST /v1/agents/list`。
  *
- * ⚠️ 智能体本体归 fe-agents 负责，这里**只读不写**；鉴权走请求头 `X-User-Id`（缺省 0）。
+ * ⚠️ 智能体本体归 fe-agents 负责，这里**只读不写**；身份同样走 JWT（请求层自动带）。
  * ⚠️ 智能体列表为空（当前环境就是空的）时，界面退回手填智能体 ID。
  */
 export async function listAgentPickerItems(): Promise<AgentPickerItem[]> {
-  const res = await post<unknown>(AGENT_PICKER_API.list, {}, { headers: { 'X-User-Id': '0' } })
+  const res = await post<unknown>(AGENT_PICKER_API.list, {})
   const meta = unwrapEnvelopeWithMeta<Array<{ id?: number; name?: string | null; avatar?: string | null }>>(
     res,
   )

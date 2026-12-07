@@ -1,9 +1,9 @@
 /**
  * 文档预览 API（2 条）
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §文档与PDF预览
- *   `GET /customer-service/file/{id}/pdf`      PDF 预览字节流
- *   `GET /customer-service/file/{id}/preview`  文件预览信息
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §文档与PDF预览
+ *   `GET /v1/files/{id}/pdf`      PDF 预览字节流
+ *   `GET /v1/files/{id}/preview`  文件预览信息
  *
  * ⚠️ **PDF 的 `content` 是 `null`，不是报错** —— 正文要另走 `/pdf` 字节流，
  *    前端拿 Blob 转 object URL 渲染。
@@ -21,9 +21,9 @@ import type { FilePreviewVO } from '@/types/knowledgeExt'
 
 export const PREVIEW_API = {
   /** PDF 预览字节流（`application/pdf`） */
-  pdf: (id: number | string) => `/customer-service/file/${id}/pdf`,
+  pdf: (id: number | string) => `/v1/files/${id}/pdf`,
   /** 文件预览信息（`{ id, originalFileName, fileType, content }`） */
-  preview: (id: number | string) => `/customer-service/file/${id}/preview`,
+  preview: (id: number | string) => `/v1/files/${id}/preview`,
 } as const
 
 /* ==================================================================

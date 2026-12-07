@@ -2,8 +2,8 @@
  * 后端统一响应契约
  * ---------------------------------------------------------------
  * 新接口统一信封：{ success, message, errorCode, data }
- * 老接口返回裸数组 / 裸对象（GET /v2/ai/tools、GET /v3/ai/roles、
- * GET /v11/ai/voices、GET /v4/ai/chats），用 `Bare*` 类型标注。
+ * 老接口返回裸数组 / 裸对象（GET /v1/chat/tools、GET /v1/prompts/roles、
+ * GET /v1/audios/voices、GET /v1/manual-memories/chats），用 `Bare*` 类型标注。
  */
 
 /** 统一响应信封 */

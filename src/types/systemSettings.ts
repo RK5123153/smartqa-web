@@ -1,8 +1,8 @@
 /**
  * 组织 / 成员 / 空间 / 审计 / 密钥 / 设置 —— 类型定义
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` 的「组织成员与设置」章节
- *          （模块 smartqa-memory，前缀 `/v13/{member,tenant,audit,apikey,settings}/**`）。
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` 的「组织成员与设置」章节
+ *          （模块 smartqa-memory，前缀 `/v1/{members,tenants,audit-logs,api-keys,settings}/**`）。
  *
  * ⚠️ 前端 `src/types/api.d.ts` 只覆盖 chat / knowledge / catalog / media / SSE，
  *    **这 5 个领域一个类型都没有** —— 字段一律以本文档为准，不要去 api.d.ts 里找。
@@ -29,7 +29,7 @@ export interface OperatorPayload {
 export const DEFAULT_OPERATOR_USER_ID = 'default-user'
 
 /* ==================================================================
- * 助手偏好（`/v13/settings/assistant`）
+ * 助手偏好（`/v1/settings/assistant`）
  * ================================================================== */
 
 /**
@@ -72,7 +72,7 @@ export const ASSISTANT_ACCESS_LEVELS: ReadonlyArray<{
 ]
 
 /* ==================================================================
- * 记忆设置（`/v13/settings/memory`）
+ * 记忆设置（`/v1/settings/memory`）
  * ================================================================== */
 
 /** 写入模式 —— 后端不校验，但只有这两个值有语义 */
@@ -127,8 +127,8 @@ export interface MemorySettingsUpdatePayload extends OperatorPayload {
 }
 
 /**
- * 记忆的**完整原始配置** —— 只有 `GET /v13/settings?scopeType=user&scopeId=<操作者>`
- * 才给（`GET /v13/settings/memory` 只回 6 个运行态字段，读不到这些）。
+ * 记忆的**完整原始配置** —— 只有 `GET /v1/settings?scopeType=user&scopeId=<操作者>`
+ * 才给（`GET /v1/settings/memory` 只回 6 个运行态字段，读不到这些）。
  *
  * 用途：保存时原样回传，避免上面说的「整体覆盖」把高级字段抹成 null。
  */
@@ -146,7 +146,7 @@ export interface MemoryRawConfig {
   vectorRecall?: boolean | null
 }
 
-/** `GET /v13/settings?scopeType=user` 的原始配置形状（按 key 分组） */
+/** `GET /v1/settings?scopeType=user` 的原始配置形状（按 key 分组） */
 export interface RawUserSettings {
   assistant?: Partial<AssistantSettings>
   memory?: MemoryRawConfig
@@ -165,7 +165,7 @@ export const MEMORY_WRITE_MODES: ReadonlyArray<{ value: MemoryWriteMode; label: 
   ]
 
 /* ==================================================================
- * 空间信息（`/v13/tenant`）
+ * 空间信息（`/v1/tenants`）
  * ================================================================== */
 
 /** 空间信息 —— 出参 `TenantInfoVO` */
@@ -206,7 +206,7 @@ export interface TenantUpdatePayload extends OperatorPayload {
 }
 
 /* ==================================================================
- * 空间成员（`/v13/member`）
+ * 空间成员（`/v1/members`）
  * ================================================================== */
 
 /**
@@ -295,7 +295,7 @@ export const MEMBER_STATUSES: ReadonlyArray<{ value: MemberStatus; label: string
 ]
 
 /* ==================================================================
- * 平台 API 密钥（`/v13/apikey`）
+ * 平台 API 密钥（`/v1/api-keys`）
  * ================================================================== */
 
 /** 密钥作用域 */
@@ -392,7 +392,7 @@ export interface ApiKeyIdPayload extends OperatorPayload {
 }
 
 /* ==================================================================
- * 审计日志（`/v13/audit`）
+ * 审计日志（`/v1/audit-logs`）
  * ================================================================== */
 
 /** 审计结果 —— 六档 */

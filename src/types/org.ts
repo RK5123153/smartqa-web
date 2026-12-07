@@ -3,7 +3,7 @@
  * ---------------------------------------------------------------
  * 后端真源：`smartqa-memory` 的 `com.smartqa.memory.model.vo.org.*`
  * （`OrganizationController` + `OrganizationService`），契约见
- * `smartqa-service/docs/BACKFILL-API.md` 的「组织成员与设置」。
+ * `smartqa-service/docs/API-UNIFICATION.md` 的「组织成员与设置」。
  *
  * ⚠️ **组织角色只有三档 `admin` / `editor` / `viewer`**
  *    （`owner / admin / contributor / viewer` 那套已作废，lead 拍板）。
@@ -150,7 +150,7 @@ export interface OrganizationVO {
   updateTime: string | null
 }
 
-/** 可搜索的组织 —— `POST /v13/org/search` 的行（`SearchableOrganizationVO`） */
+/** 可搜索的组织 —— `POST /v1/organizations/search` 的行（`SearchableOrganizationVO`） */
 export interface SearchableOrganizationVO {
   id: string
   name: string
@@ -167,7 +167,7 @@ export interface SearchableOrganizationVO {
   requireApproval: boolean | null
 }
 
-/** 邀请码预览 —— `GET /v13/org/preview`（`OrganizationPreviewVO`） */
+/** 邀请码预览 —— `GET /v1/organizations/preview`（`OrganizationPreviewVO`） */
 export interface OrganizationPreviewVO {
   id: string
   name: string
@@ -183,7 +183,7 @@ export interface OrganizationPreviewVO {
   createTime: string | null
 }
 
-/** 组织成员 —— `POST /v13/org/member/list` 的行（`OrganizationMemberVO`） */
+/** 组织成员 —— `POST /v1/organizations/member/list` 的行（`OrganizationMemberVO`） */
 export interface OrganizationMemberVO {
   /** 成员记录 ID（自增） */
   id: number
@@ -200,7 +200,7 @@ export interface OrganizationMemberVO {
   joinedAt: string | null
 }
 
-/** 加入 / 升级申请 —— `POST /v13/org/join-request/list` 的行（`JoinRequestVO`） */
+/** 加入 / 升级申请 —— `POST /v1/organizations/join-request/list` 的行（`JoinRequestVO`） */
 export interface JoinRequestVO {
   /** 申请 ID（UUID） */
   id: string
@@ -219,7 +219,7 @@ export interface JoinRequestVO {
   reviewedAt: string | null
 }
 
-/** 组织共享的智能体 —— `POST /v13/org/agent-share/list` 的行（`AgentShareVO`） */
+/** 组织共享的智能体 —— `POST /v1/organizations/agent-share/list` 的行（`AgentShareVO`） */
 export interface AgentShareVO {
   /** 共享记录 ID（UUID）—— 取消共享时传这个 */
   id: string
@@ -249,7 +249,7 @@ export interface AgentShareVO {
   agentAvatar: string | null
 }
 
-/** 可邀请的空间候选人 —— `POST /v13/org/tenant-search`（`TenantInviteCandidateVO`） */
+/** 可邀请的空间候选人 —— `POST /v1/organizations/tenant-search`（`TenantInviteCandidateVO`） */
 export interface TenantInviteCandidateVO {
   tenantId: number
   tenantName: string | null
@@ -260,7 +260,7 @@ export interface TenantInviteCandidateVO {
   representativeAvatar: string | null
 }
 
-/** 邀请码 —— `POST /v13/org/invite-code`（`InviteCodeVO`） */
+/** 邀请码 —— `POST /v1/organizations/invite-code`（`InviteCodeVO`） */
 export interface InviteCodeVO {
   inviteCode: string
 }
@@ -283,7 +283,7 @@ export interface OrgPageQuery {
   size?: number
 }
 
-/** `POST /v13/org/list` */
+/** `POST /v1/organizations/list` */
 export interface OrgListReq extends OrgPageQuery {
   scope?: OrgScope
   /** 关键字（组织名 / 描述模糊匹配） */
@@ -291,13 +291,13 @@ export interface OrgListReq extends OrgPageQuery {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/detail` */
+/** `POST /v1/organizations/detail` */
 export interface OrgDetailReq {
   id: string
   operatorUserId?: string
 }
 
-/** `POST /v13/org/create` —— 创建者自动成为 `admin` 成员 */
+/** `POST /v1/organizations/create` —— 创建者自动成为 `admin` 成员 */
 export interface OrgCreateReq {
   /** 必填，≤120 字符；重名报 20062 */
   name: string
@@ -316,7 +316,7 @@ export interface OrgCreateReq {
 }
 
 /**
- * `POST /v13/org/update` —— 只有 `admin` 能改。
+ * `POST /v1/organizations/update` —— 只有 `admin` 能改。
  *
  * ⚠️ 传 `null` 的字段**保持原值不动**（局部更新）。
  */
@@ -332,13 +332,13 @@ export interface OrgUpdateReq {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/delete` / `invite-code` / `leave` 共用 */
+/** `POST /v1/organizations/delete` / `invite-code` / `leave` 共用 */
 export interface OrgIdReq {
   id: string
   operatorUserId?: string
 }
 
-/** `POST /v13/org/search` —— 只搜 `searchable=true` 的组织 */
+/** `POST /v1/organizations/search` —— 只搜 `searchable=true` 的组织 */
 export interface OrgSearchReq {
   q?: string
   /** 条数上限（默认 20，后端封顶 100） */
@@ -346,19 +346,19 @@ export interface OrgSearchReq {
   operatorUserId?: string
 }
 
-/** `GET /v13/org/preview` —— 参数走 query */
+/** `GET /v1/organizations/preview` —— 参数走 query */
 export interface OrgPreviewReq {
   inviteCode: string
   operatorUserId?: string
 }
 
-/** `POST /v13/org/member/list` —— 不是成员看不到（20069） */
+/** `POST /v1/organizations/member/list` —— 不是成员看不到（20069） */
 export interface OrgMemberListReq extends OrgPageQuery {
   id: string
   operatorUserId?: string
 }
 
-/** `POST /v13/org/member/invite` —— 已经是成员则更新角色（幂等） */
+/** `POST /v1/organizations/member/invite` —— 已经是成员则更新角色（幂等） */
 export interface OrgMemberInviteReq {
   id: string
   /** 被邀请人用户 ID */
@@ -369,7 +369,7 @@ export interface OrgMemberInviteReq {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/member/update-role` —— 降级最后一个 admin 报 20067 */
+/** `POST /v1/organizations/member/update-role` —— 降级最后一个 admin 报 20067 */
 export interface OrgMemberRoleReq {
   id: string
   userId?: string
@@ -378,7 +378,7 @@ export interface OrgMemberRoleReq {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/member/delete` —— 移除最后一个 admin 报 20067 */
+/** `POST /v1/organizations/member/delete` —— 移除最后一个 admin 报 20067 */
 export interface OrgMemberDeleteReq {
   id: string
   userId?: string
@@ -386,13 +386,13 @@ export interface OrgMemberDeleteReq {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/join` —— 凭邀请码加入；开了「需审批」就只是提交申请 */
+/** `POST /v1/organizations/join` —— 凭邀请码加入；开了「需审批」就只是提交申请 */
 export interface OrgJoinReq {
   inviteCode: string
   operatorUserId?: string
 }
 
-/** `POST /v13/org/join-by-id` —— 按组织 ID 申请加入 */
+/** `POST /v1/organizations/join-by-id` —— 按组织 ID 申请加入 */
 export interface OrgJoinByIdReq {
   organizationId: string
   message?: string
@@ -401,7 +401,7 @@ export interface OrgJoinByIdReq {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/join-request/list` —— 只有 admin 能看 */
+/** `POST /v1/organizations/join-request/list` —— 只有 admin 能看 */
 export interface OrgJoinRequestListReq extends OrgPageQuery {
   id: string
   /** 状态过滤；为空则全部 */
@@ -409,7 +409,7 @@ export interface OrgJoinRequestListReq extends OrgPageQuery {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/join-request/review` —— 通过就把申请人加进成员表 */
+/** `POST /v1/organizations/join-request/review` —— 通过就把申请人加进成员表 */
 export interface OrgJoinRequestReviewReq {
   id: string
   requestId: string
@@ -420,7 +420,7 @@ export interface OrgJoinRequestReviewReq {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/request-upgrade` —— 和加入申请共用一张表（`requestType=upgrade`） */
+/** `POST /v1/organizations/request-upgrade` —— 和加入申请共用一张表（`requestType=upgrade`） */
 export interface OrgRequestUpgradeReq {
   id: string
   requestedRole: OrgRole
@@ -428,14 +428,14 @@ export interface OrgRequestUpgradeReq {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/agent-share/list` */
+/** `POST /v1/organizations/agent-share/list` */
 export interface AgentShareListReq extends OrgPageQuery {
   id: string
   operatorUserId?: string
 }
 
 /**
- * `POST /v13/org/agent-share/create`
+ * `POST /v1/organizations/agent-share/create`
  *
  * ⚠️ `id` 是**智能体 ID**（不是共享记录 ID）；重复共享报 20038。
  * ⚠️ `permission` 走的是组织角色那套（admin / editor / viewer）。
@@ -456,7 +456,7 @@ export interface AgentShareCreateReq {
 }
 
 /**
- * `POST /v13/org/agent-share/delete`
+ * `POST /v1/organizations/agent-share/delete`
  *
  * ⚠️ **`id`（智能体 ID）和 `shareId`（共享记录 ID）两个都必填** ——
  *    只传 `shareId` 会报 `10001`「id 智能体 ID 不能为空」。
@@ -469,7 +469,7 @@ export interface AgentShareDeleteReq {
   operatorUserId?: string
 }
 
-/** `POST /v13/org/tenant-search` —— ⚠️ `q` 必填（空串会被校验拦下，报 10001） */
+/** `POST /v1/organizations/tenant-search` —— ⚠️ `q` 必填（空串会被校验拦下，报 10001） */
 export interface OrgTenantSearchReq {
   id: string
   q: string
@@ -484,8 +484,8 @@ export interface OrgTenantSearchReq {
 /**
  * 智能体选择器的行 —— 只取 `id` / `name` / `avatar` 三个字段。
  *
- * ⚠️ 这是**只读借调** `POST /v13/agent/list`（智能体本体归 fe-agents 负责），
- *    本模块不实现任何 `/v13/agent/**` 的写能力，只为「共享智能体到组织」
+ * ⚠️ 这是**只读借调** `POST /v1/agents/list`（智能体本体归 fe-agents 负责），
+ *    本模块不实现任何 `/v1/agents/**` 的写能力，只为「共享智能体到组织」
  *    这个选择器拿候选。智能体列表为空时界面退回手填 ID。
  */
 export interface AgentPickerItem {

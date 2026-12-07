@@ -1,12 +1,13 @@
 /**
- * 智能体 API —— `/v13/agent/**`（13 个端点）
+ * 智能体 API —— `/v1/agents/**`（13 个端点）
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` 的「智能体（13 条）」，
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §3.1，
  *          实现见 `smartqa-catalog/.../agent/controller/AgentController.java`。
  *
- * ⚠️ **鉴权口径**：本轮后端**没有鉴权层**，「当前操作者是谁」靠**请求头 `X-User-Id`**（数字，
- *    缺省 `0`）。智能体的「我创建的 / 我收藏的 / 对我停用的」都按它分。
- *    接上鉴权后由网关注入真实用户 ID —— 这里只需要改 `agentUserHeaders()` 一处。
+ * ⚠️ **鉴权口径**：身份**只来自 JWT**（请求层自动带 `Authorization: Bearer <token>`）。
+ *    智能体的「我创建的 / 我收藏的 / 对我停用的」都按 token 里的用户分。
+ *    ⚠️ 旧的请求头 `X-User-Id` **已被网关剥掉**，客户端传的一律无效 ——
+ *    所以本模块不再自己拼身份头。
  *
  * ⚠️ **响应信封**：统一 `{success,message,errorCode,data}`；
  *    列表是 `PageResponse` —— **`data` 是数组，`total/size/current/pages` 在信封顶层**，
@@ -39,61 +40,32 @@ import type {
 
 export const AGENT_API = {
   /** 智能体列表（页码分页） */
-  list: '/v13/agent/list',
+  list: '/v1/agents/list',
   /** 智能体详情 */
-  detail: '/v13/agent/detail',
+  detail: '/v1/agents/detail',
   /** 新建智能体 */
-  create: '/v13/agent/create',
+  create: '/v1/agents/create',
   /** 编辑智能体 */
-  update: '/v13/agent/update',
+  update: '/v1/agents/update',
   /** 删除智能体（软删；内置智能体报 20032） */
-  remove: '/v13/agent/delete',
+  remove: '/v1/agents/delete',
   /** 复制智能体（副本名加「副本」后缀） */
-  copy: '/v13/agent/copy',
+  copy: '/v1/agents/copy',
   /** 启用 / 停用（改的是 `disabledByMe`） */
-  toggle: '/v13/agent/toggle',
+  toggle: '/v1/agents/toggle',
   /** 我收藏的智能体 ID 列表 */
-  favoriteList: '/v13/agent/favorite/list',
+  favoriteList: '/v1/agents/favorite/list',
   /** 收藏 / 取消收藏 */
-  favoriteToggle: '/v13/agent/favorite/toggle',
+  favoriteToggle: '/v1/agents/favorite/toggle',
   /** 占位符目录 */
-  placeholders: '/v13/agent/placeholders',
+  placeholders: '/v1/agents/placeholders',
   /** 类型预设 */
-  typePresets: '/v13/agent/type-presets',
+  typePresets: '/v1/agents/type-presets',
   /** 工具目录 */
-  tools: '/v13/agent/tools',
+  tools: '/v1/agents/tools',
   /** 推荐问题 */
-  suggestedQuestions: '/v13/agent/suggested-questions',
+  suggestedQuestions: '/v1/agents/suggested-questions',
 } as const
-
-/* ==================================================================
- * 当前操作者（本轮无鉴权层 → 请求头 X-User-Id，缺省 0）
- * ================================================================== */
-
-/** 默认操作者 ID —— 后端 `AgentCurrentUser.DEFAULT_USER_ID` */
-export const DEFAULT_AGENT_USER_ID = 0
-
-let currentUserId: number = DEFAULT_AGENT_USER_ID
-
-/**
- * 设置当前操作者 ID。
- *
- * 现在没有登录态，页面不会调用它（恒为 `0`）；接上鉴权后由登录态调用一次即可，
- * 所有请求会自动带上正确的 `X-User-Id`。
- */
-export function setAgentUserId(id: number): void {
-  currentUserId = Number.isFinite(id) ? Math.trunc(id) : DEFAULT_AGENT_USER_ID
-}
-
-/** 当前操作者 ID */
-export function getAgentUserId(): number {
-  return currentUserId
-}
-
-/** 每个请求都要带的身份头 */
-function agentUserHeaders(): { headers: Record<string, string> } {
-  return { headers: { 'X-User-Id': String(currentUserId) } }
-}
 
 /* ==================================================================
  * 智能体 CRUD
@@ -106,13 +78,13 @@ function agentUserHeaders(): { headers: Record<string, string> } {
  * ⚠️ `scope=recents`（最近使用）目前恒为空 —— 后端没有任何代码写 `last_used_at`。
  */
 export async function getAgentList(params: AgentListReq = {}): Promise<EnvelopeMeta<AgentVO[]>> {
-  const res = await post<unknown>(AGENT_API.list, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.list, params)
   return unwrapEnvelopeWithMeta<AgentVO[]>(res)
 }
 
 /** 智能体详情（列表项 + 配置体）；不存在报 20029 */
 export async function getAgentDetail(params: AgentIdReq): Promise<AgentDetailVO> {
-  const res = await post<unknown>(AGENT_API.detail, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.detail, params)
   return unwrapEnvelope<AgentDetailVO>(res)
 }
 
@@ -122,7 +94,7 @@ export async function getAgentDetail(params: AgentIdReq): Promise<AgentDetailVO>
  * 错误码：`20030` 名称为空、`20031` 重名、`20035` 配置不合法、`20036` 绑的模型不存在。
  */
 export async function createAgent(params: AgentCreateReq): Promise<AgentDetailVO> {
-  const res = await post<unknown>(AGENT_API.create, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.create, params)
   return unwrapEnvelope<AgentDetailVO>(res)
 }
 
@@ -132,19 +104,19 @@ export async function createAgent(params: AgentCreateReq): Promise<AgentDetailVO
  * 错误码：`20029` 不存在、`20031` 重名、`20033` 内置智能体不可改、`20035` 配置不合法。
  */
 export async function updateAgent(params: AgentUpdateReq): Promise<AgentDetailVO> {
-  const res = await post<unknown>(AGENT_API.update, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.update, params)
   return unwrapEnvelope<AgentDetailVO>(res)
 }
 
 /** 删除智能体（软删）；内置智能体报 20032 */
 export async function deleteAgent(params: AgentIdReq): Promise<boolean> {
-  const res = await post<unknown>(AGENT_API.remove, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.remove, params)
   return unwrapEnvelope<boolean>(res)
 }
 
 /** 复制智能体 —— 副本名 = 「原名 副本」（重名自动加序号），内置标记清掉 */
 export async function copyAgent(params: AgentIdReq): Promise<AgentDetailVO> {
-  const res = await post<unknown>(AGENT_API.copy, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.copy, params)
   return unwrapEnvelope<AgentDetailVO>(res)
 }
 
@@ -154,7 +126,7 @@ export async function copyAgent(params: AgentIdReq): Promise<AgentDetailVO> {
  * @param params `disabled=true` → 对本人停用；`false` → 重新启用
  */
 export async function toggleAgent(params: AgentToggleReq): Promise<AgentVO> {
-  const res = await post<unknown>(AGENT_API.toggle, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.toggle, params)
   return unwrapEnvelope<AgentVO>(res)
 }
 
@@ -164,14 +136,14 @@ export async function toggleAgent(params: AgentToggleReq): Promise<AgentVO> {
 
 /** 我收藏的智能体 ID 列表 —— 列表页用它给卡片标星 */
 export async function getFavoriteAgentIds(): Promise<number[]> {
-  const res = await post<unknown>(AGENT_API.favoriteList, {}, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.favoriteList, {})
   const data = unwrapEnvelope<number[]>(res)
   return Array.isArray(data) ? data : []
 }
 
 /** 收藏 / 取消收藏；返回**收藏后的状态**（true = 已收藏）。失败报 20039 */
 export async function toggleAgentFavorite(params: AgentFavoriteToggleReq): Promise<boolean> {
-  const res = await post<unknown>(AGENT_API.favoriteToggle, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.favoriteToggle, params)
   return unwrapEnvelope<boolean>(res)
 }
 
@@ -181,20 +153,20 @@ export async function toggleAgentFavorite(params: AgentFavoriteToggleReq): Promi
 
 /** 占位符目录 —— 按提示词字段类型分组的占位符清单 */
 export async function getAgentPlaceholders(): Promise<PlaceholderCatalog> {
-  const res = await get<unknown>(AGENT_API.placeholders, agentUserHeaders())
+  const res = await get<unknown>(AGENT_API.placeholders)
   return unwrapEnvelope<PlaceholderCatalog>(res)
 }
 
 /** 类型预设 —— 选类型后自动填系统提示词模板 / 工具白名单 / 知识库范围 */
 export async function getAgentTypePresets(): Promise<TypePreset[]> {
-  const res = await get<unknown>(AGENT_API.typePresets, agentUserHeaders())
+  const res = await get<unknown>(AGENT_API.typePresets)
   const data = unwrapEnvelope<TypePreset[]>(res)
   return Array.isArray(data) ? data : []
 }
 
 /** 工具目录 —— 可勾选工具 + 默认工具 + 开关管理的工具 */
 export async function getAgentToolCatalog(): Promise<AgentToolCatalog> {
-  const res = await get<unknown>(AGENT_API.tools, agentUserHeaders())
+  const res = await get<unknown>(AGENT_API.tools)
   return unwrapEnvelope<AgentToolCatalog>(res)
 }
 
@@ -211,7 +183,7 @@ export async function getAgentToolCatalog(): Promise<AgentToolCatalog> {
 export async function getSuggestedQuestions(
   params: SuggestedQuestionReq,
 ): Promise<SuggestedQuestion[]> {
-  const res = await post<unknown>(AGENT_API.suggestedQuestions, params, agentUserHeaders())
+  const res = await post<unknown>(AGENT_API.suggestedQuestions, params)
   const data = unwrapEnvelope<SuggestedQuestion[]>(res)
   return Array.isArray(data) ? data : []
 }

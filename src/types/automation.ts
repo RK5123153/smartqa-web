@@ -1,7 +1,7 @@
 /**
  * 自动化 / 站内通知类型
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §自动化与通知（16 条，模块 smartqa-chat）
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §自动化与通知（16 条，模块 smartqa-chat）
  *          + `smartqa-chat/.../model/vo/automation/*.java`
  *
  * ⚠️ 本模块**不涉及操作者鉴权字段**（chat 模块，不是 catalog / memory）。
@@ -9,8 +9,42 @@
  * 🔴 **两处文档没写、必须照源码的口径**（写代码前已 curl 实测）：
  *   1. `AutomationTrigger` 的 cron 字段叫 **`expr`**，不是 `cron`；触发类型字段叫 `type`。
  *   2. `NotificationList.pending` 是**数组**（`PendingNotification[]`），**不是条数** ——
- *      BACKFILL-API.md 的 VO 字典把它写成了 `long`，以源码和线上响应为准。
+ *      API-UNIFICATION.md 的 VO 字典把它写成了 `long`，以源码和线上响应为准。
  */
+
+/* ==================================================================
+ * 枚举取值域
+ * ================================================================== */
+
+/**
+ * 一个枚举选项 —— `{value, label}`。
+ *
+ * 后端 `AutomationOptions.option()` 就是这么造的：`value` 是提交给后端的值，
+ * `label` 是给用户看的中文文案。
+ */
+export interface AutomationOption {
+  /** 提交给后端的值 */
+  value: string
+  /** 中文文案（后端下发，前端不要自己维护一份） */
+  label: string
+}
+
+/**
+ * 自动化四个枚举字段的取值域 —— `GET /v1/automations/options` 的 `data`。
+ *
+ * ⚠️ 服务端**只在 create / update 时校验**，已落库的行照常读 ——
+ *    取值域变了不影响存量数据。
+ */
+export interface AutomationOptions {
+  /** 会话模式：`per_run` 每次运行新建会话 / `persistent` 复用同一个会话 */
+  sessionModes: AutomationOption[]
+  /** 错过策略：`skip` 跳过 / `run_once` 补跑一次 */
+  misfirePolicies: AutomationOption[]
+  /** 重叠策略（上一轮没跑完）：`skip` 跳过本次 / `queue` 排队等待 */
+  overlapPolicies: AutomationOption[]
+  /** 权限档位：`read_only` 只读 / `confirm` 需要确认 / `auto_write` 可自动写入 */
+  accessLevels: AutomationOption[]
+}
 
 /* ==================================================================
  * 触发条件 / 运行限制
@@ -161,7 +195,7 @@ export interface AutomationGrant {
   lapse: string | null
 }
 
-/** `POST /v13/automation/validate-trigger` 出参 —— 未来 3 次触发时间（UTC） */
+/** `POST /v1/automations/validate-trigger` 出参 —— 未来 3 次触发时间（UTC） */
 export interface ValidateTriggerResult {
   /** 未来几次触发时间（ISO-8601 字符串） */
   nextRuns: string[]
@@ -212,7 +246,7 @@ export interface PendingNotification {
 }
 
 /**
- * `GET /v13/notification/list` 出参。
+ * `GET /v1/notifications/list` 出参。
  *
  * 🔴 **`data` 是一个对象，不是裸数组** —— 拆信封时这一条要单独处理。
  * 🔴 **`pending` 是数组不是条数**（标记已读不会把待处理项清掉）。
@@ -242,7 +276,7 @@ export interface AutomationPageQuery {
   size?: number
 }
 
-/** `POST /v13/automation/list` 入参 */
+/** `POST /v1/automations/list` 入参 */
 export interface AutomationListPayload extends AutomationPageQuery {
   /** 启用状态过滤；**不传 = 全部**（两个 tab 靠它） */
   enabled?: boolean
@@ -286,28 +320,28 @@ export interface AutomationSaveFields {
   notifyOnSuccess?: boolean
 }
 
-/** `POST /v13/automation/create` 入参 */
+/** `POST /v1/automations/create` 入参 */
 export type AutomationCreatePayload = AutomationSaveFields
 
-/** `POST /v13/automation/update` 入参 */
+/** `POST /v1/automations/update` 入参 */
 export interface AutomationUpdatePayload extends AutomationSaveFields {
   /** 自动化 ID */
   id: string
 }
 
-/** `POST /v13/automation/runs/list` 入参 */
+/** `POST /v1/automations/runs/list` 入参 */
 export interface AutomationRunsListPayload extends AutomationPageQuery {
   /** 自动化 ID */
   id: string
 }
 
-/** `POST /v13/automation/run/cancel` 入参 */
+/** `POST /v1/automations/run/cancel` 入参 */
 export interface AutomationRunCancelPayload {
   /** 运行记录 ID */
   runId: string
 }
 
-/** `POST /v13/automation/grant/create` 入参 */
+/** `POST /v1/automations/grant/create` 入参 */
 export interface AutomationGrantCreatePayload {
   /** 自动化 ID */
   id: string
@@ -315,19 +349,19 @@ export interface AutomationGrantCreatePayload {
   promptId: string
 }
 
-/** `POST /v13/automation/grant/delete` 入参 */
+/** `POST /v1/automations/grant/delete` 入参 */
 export interface AutomationGrantDeletePayload {
   /** 授权 ID */
   grantId: string
 }
 
-/** `POST /v13/automation/validate-trigger` 入参 */
+/** `POST /v1/automations/validate-trigger` 入参 */
 export interface AutomationValidateTriggerPayload {
   /** 待校验的触发条件 */
   trigger: AutomationTrigger
 }
 
-/** `GET /v13/notification/list` 的 query 参数（**这一条是 GET**） */
+/** `GET /v1/notifications/list` 的 query 参数（**这一条是 GET**） */
 export interface NotificationListQuery {
   /** 一页多少条（默认 20，最多 100） */
   limit?: number

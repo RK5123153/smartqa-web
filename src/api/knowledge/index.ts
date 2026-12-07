@@ -4,12 +4,19 @@
  * 后端真源：`smartqa-knowledge/src/main/java/com/smartqa/knowledge/controller/AiCustomerServiceController.java`
  *          `smartqa-chat/src/main/java/com/smartqa/chat/controller/CustomerChatController.java`（检索 / 客服问答）
  *
- * ⚠️ **弃用路径（禁止使用）**：`/customer-service/md/list`、`/customer-service/md/upload`、
- *    `/customer-service/md/remark`、`/customer-service/md/delete` —— 这四个是旧栈，
- *    当前一律走 `/customer-service/file/*`。
+ * ⚠️ **三个 domain，别混**（映射见 `API-UNIFICATION.md` §3.4）：
+ *   - `/v1/knowledge-bases/**`  知识库 CRUD（knowledge 服务）
+ *   - `/v1/files/**`           文件 / 分片 / 预览（knowledge 服务）
+ *   - `/v1/customer-services/**` 检索与客服问答（**chat 服务**，不是 knowledge）
+ *
+ * ⚠️ **旧栈路径（禁止使用）**：`/customer-service/md/list`、`/customer-service/md/remark`、
+ *    `/customer-service/md/delete` —— 这三个后端已删，一律走 `/v1/files/*`。
+ *    ⚠️ 但 `/customer-service/md/upload`（单文件上传）与 `/customer-service/md/search`（检索）
+ *    **仍然有效**，只是路径名是老时代定的 —— 本前端**没有调用** `md/upload`
+ *    （上传统一走分片三步：`check` → `upload-chunk` → `merge-chunk`）。
  *
  * ⚠️ **知识库 CRUD 接口由 backend teammate 提供**（create / update / delete / detail、
- *    `GET /file/{id}/content`、`GET /file/{id}/status`）。路径已写死成常量；
+ *    `GET /v1/files/{id}/content`、`GET /v1/files/{id}/status`）。路径已写死成常量；
  *    若返回 404，说明后端还没就绪 —— **不要改前端去迁就**，等后端补齐。
  */
 
@@ -63,41 +70,41 @@ import type {
 
 export const KB_API = {
   /** 知识库清单（仅启用中的） */
-  list: '/customer-service/knowledge-base/list',
+  list: '/v1/knowledge-bases/list',
   /** 知识库管理列表（全部 + 统计） */
-  listAll: '/customer-service/knowledge-base/list-all',
+  listAll: '/v1/knowledge-bases/list-all',
   /** 新建知识库 */
-  create: '/customer-service/knowledge-base/create',
+  create: '/v1/knowledge-bases/create',
   /** 更新知识库 */
-  update: '/customer-service/knowledge-base/update',
+  update: '/v1/knowledge-bases/update',
   /** 删除知识库 */
-  remove: '/customer-service/knowledge-base/delete',
+  remove: '/v1/knowledge-bases/delete',
   /** 知识库详情 */
-  detail: '/customer-service/knowledge-base/detail',
+  detail: '/v1/knowledge-bases/detail',
   /** 文件列表（页码分页） */
-  fileList: '/customer-service/file/list',
+  fileList: '/v1/files/list',
   /** 秒传 / 断点续传前置查询 */
-  fileCheck: '/customer-service/file/check',
+  fileCheck: '/v1/files/check',
   /** 分片上传 */
-  fileUploadChunk: '/customer-service/file/upload-chunk',
+  fileUploadChunk: '/v1/files/upload-chunk',
   /** 分片合并 */
-  fileMergeChunk: '/customer-service/file/merge-chunk',
+  fileMergeChunk: '/v1/files/merge-chunk',
   /** 改备注 */
-  fileRemark: '/customer-service/file/remark',
+  fileRemark: '/v1/files/remark',
   /** 删除文件 */
-  fileDelete: '/customer-service/file/delete',
+  fileDelete: '/v1/files/delete',
   /** 删除上传会话 */
-  fileDeleteUpload: '/customer-service/file/delete-upload',
+  fileDeleteUpload: '/v1/files/delete-upload',
   /** 重新切分 + 向量化 */
-  fileRevectorize: '/customer-service/file/re-vectorize',
+  fileRevectorize: '/v1/files/re-vectorize',
   /** 文档内容预览 */
-  fileContent: (id: number | string) => `/customer-service/file/${id}/content`,
+  fileContent: (id: number | string) => `/v1/files/${id}/content`,
   /** 单文件处理状态 */
-  fileStatus: (id: number | string) => `/customer-service/file/${id}/status`,
+  fileStatus: (id: number | string) => `/v1/files/${id}/status`,
   /** 检索（不调模型） */
-  mdSearch: '/customer-service/md/search',
+  mdSearch: '/v1/customer-services/md/search',
   /** 客服问答 SSE */
-  chat: '/customer-service/chat',
+  chat: '/v1/customer-services/chat',
 } as const
 
 /* ==================================================================

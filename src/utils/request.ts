@@ -1,17 +1,20 @@
 /**
- * axios 基座 —— 统一信封拆解 + 中文错误 + 可重试判定
+ * axios 基座 —— 统一信封拆解 + 中文错误 + 可重试判定 + Bearer 鉴权
  * ---------------------------------------------------------------
- * 参照 WeKnora `src/utils/request.ts` 改写，去掉鉴权（后端无鉴权），
- * 补上 smartqa 特有的「三种响应形态」处理：
+ * 参照 WeKnora `src/utils/request.ts` 改写，补上 smartqa 特有的「三种响应形态」处理：
  *
  *   1. 统一信封  `{ success, message, errorCode, data }`
  *   2. 分页信封  信封 + **顶层**分页字段（页码分页 total/size/current/pages；
  *      游标分页 size/hasMore/nextCursor）—— ⚠️ 分页字段在顶层，不在 data 里
- *   3. 裸响应  裸数组 / 裸对象（/v2/ai/tools、/v3/ai/roles、/v11/ai/voices …）
+ *   3. 裸响应  裸数组 / 裸对象（/v1/chat/tools、/v1/prompts/roles、/v1/audios/voices …）
  *
  * 响应拦截器**返回完整响应体**（不直接丢整个 response），由两个辅助函数拆解：
  *   - `unwrapEnvelope(res)`           有 success → res.data；无 success → 原样返回
  *   - `unwrapEnvelopeWithMeta(res)`   额外把顶层分页字段拆出来
+ *
+ * ⚠️ **鉴权**：所有请求自动带 `Authorization: Bearer <token>`（登录接口除外），
+ *    身份**只**来自 JWT。鉴权失败的分类与跳转在 `src/utils/auth.ts` 里，
+ *    本文件只负责识别 + 触发回调（不直接 import router，避免循环依赖）。
  *
  * 代码里不写死后端地址：一律 `/api` 前缀，开发期由 vite 代理剥掉转发到网关。
  */
@@ -23,6 +26,13 @@ import axios, {
   type AxiosRequestConfig,
   type AxiosResponse,
 } from 'axios'
+import {
+  classifyAuthFailure,
+  clearAuthSession,
+  emitAuthFailure,
+  getAuthToken,
+  isTokenExemptPath,
+} from '@/utils/auth'
 
 /** 统一 API 前缀（vite 代理会把它剥掉，转发到网关根路径） */
 export const API_BASE_URL = '/api'
@@ -116,7 +126,7 @@ export function generateRequestId(length = 12): string {
   return out
 }
 
-/** 把路径拼成完整 API 地址：`apiUrl('/chat/list')` → `/api/chat/list` */
+/** 把路径拼成完整 API 地址：`apiUrl('/v1/chats/list')` → `/api/v1/chats/list` */
 export function apiUrl(path: string): string {
   if (!path) return API_BASE_URL
   if (/^https?:\/\//i.test(path)) return path
@@ -137,6 +147,14 @@ instance.interceptors.request.use(
     // 每个请求一个链路 ID（后端会回写日志）
     config.headers.set('X-Request-Id', generateRequestId(12))
     config.headers.set('Accept-Language', ACCEPT_LANGUAGE)
+
+    // ⚠️ Bearer 鉴权 —— 身份只来自 JWT。
+    // 网关会剥掉客户端自报的身份头（X-User-Id / X-Auth-* …），所以这里只认 token。
+    const url = config.url ?? ''
+    if (!isTokenExemptPath(url)) {
+      const token = getAuthToken()
+      if (token) config.headers.set('Authorization', `Bearer ${token}`)
+    }
 
     // multipart 不手动写 Content-Type —— 让浏览器自己带 boundary。
     // （axios 见到 FormData 且 Content-Type 不含 boundary 时会自己删掉该头。）
@@ -273,6 +291,21 @@ function normalizeError(error: unknown): ApiError {
   return buildApiError(response.status, response.data, error)
 }
 
+/**
+ * 处理鉴权类失败 —— 分类后触发回调。
+ *
+ * ⚠️ **只有「token 缺失 / 失效」才清本地登录态**：
+ *   - 403（强制改密 / 越权）token 还有效，清掉会把用户踢出登录页；
+ *   - 429（登录锁定）与 503（鉴权服务不可用）同理 —— **503 尤其不能清**，
+ *     token 本身没失效，清了等于逼用户重新登录（而服务端此刻连登录都拒绝）。
+ */
+function handleAuthFailure(status: number, errorCode?: string | null): void {
+  const detail = classifyAuthFailure(status, errorCode)
+  if (!detail) return
+  if (detail.reason === 'unauthenticated') clearAuthSession()
+  emitAuthFailure(detail)
+}
+
 instance.interceptors.response.use(
   (response: AxiosResponse) => {
     const status = response.status
@@ -287,9 +320,12 @@ instance.interceptors.response.use(
             typeof body.message === 'string' && body.message.trim()
               ? body.message.trim()
               : '请求处理失败'
+          const errorCode = typeof body.errorCode === 'string' ? body.errorCode : null
+          // ⚠️ 信封形态的鉴权失败（HTTP 200 + success=false）也要走鉴权分类
+          handleAuthFailure(status, errorCode)
           throw new ApiError(message, {
             status,
-            errorCode: typeof body.errorCode === 'string' ? body.errorCode : null,
+            errorCode,
             retryable: false,
             payload,
           })
@@ -317,6 +353,10 @@ instance.interceptors.response.use(
       }
     }
 
+    if (response) {
+      handleAuthFailure(response.status, extractErrorCode(response.data))
+    }
+
     return Promise.reject(normalizeError(error))
   },
 )
@@ -328,7 +368,7 @@ instance.interceptors.response.use(
 /**
  * 拆统一信封：有 `success` 字段 → 返回 `res.data`；无 `success` 字段 → 原样返回。
  *
- * 裸数组（/v2/ai/tools 等）走「原样返回」分支。
+ * 裸数组（/v1/chat/tools 等）走「原样返回」分支。
  */
 export function unwrapEnvelope<T>(res: unknown): T {
   if (res && typeof res === 'object' && 'success' in (res as Record<string, unknown>)) {

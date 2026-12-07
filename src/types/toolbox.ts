@@ -1,15 +1,15 @@
 /**
  * 工具箱 / 模型管理 类型
  * ---------------------------------------------------------------
- * 后端真源：`smartqa-service/docs/BACKFILL-API.md` §「工具箱与引擎配置」
- * （63 条里的 `/v13/toolbox/**` + `/v13/models/**` 写接口部分）。
+ * 后端真源：`smartqa-service/docs/API-UNIFICATION.md` §「工具箱与引擎配置」
+ * （63 条里的 `/v1/{browsers,mcp-services,skills,tools}/**` + `/v1/models/**` 写接口部分）。
  *
  * ⚠️ **本文件只覆盖 fe-toolbox 负责的范围**：
- *   - `/v13/toolbox/mcp-service/**`、`/v13/toolbox/skill/**`、
- *     `/v13/toolbox/tools/**`、`/v13/toolbox/browser/status`
- *   - `/v13/models/create|update|delete|credential/*`（**写**接口）
+ *   - `/v1/mcp-services/**`、`/v1/skills/**`、
+ *     `/v1/tools/**`、`/v1/browsers/status`
+ *   - `/v1/models/create|update|delete|credential/*`（**写**接口）
  *
- *   `/v13/engine/**`（Ollama / 向量库 / 解析引擎 / 存储后端 / 沙箱 / 联网搜索）
+ *   `/v1/engines/**`（Ollama / 向量库 / 解析引擎 / 存储后端 / 沙箱 / 联网搜索）
  *   归 fe-engine，**这里一个字段都没有**。
  *
  * ⚠️ **凭据红线**：MCP / 模型的凭据出参只有 `{ configured, masked }`，
@@ -214,7 +214,7 @@ export interface SkillInfo {
 }
 
 /**
- * 技能清单 —— `POST /v13/toolbox/skill/list` 的出参。
+ * 技能清单 —— `POST /v1/skills/list` 的出参。
  *
  * ⚠️ `skillsAvailable=false` 时要**提示「技能能力未就绪」**：
  * 说明沙箱那边还没配好技能能力，硬给一个空列表只会让用户以为「技能被清空了」。
@@ -250,7 +250,7 @@ export interface SkillInstall {
   updateTime: string | null
 }
 
-/** 技能目录项 —— `POST /v13/toolbox/skill/catalog/list` 的出参 */
+/** 技能目录项 —— `POST /v1/skills/catalog/list` 的出参 */
 export interface SkillCatalogItem {
   /** 技能 ID（字符串形态的数字） */
   id: string
@@ -364,7 +364,7 @@ export interface AvailableTool {
   connector: string | null
 }
 
-/** 工具目录 —— `GET /v13/toolbox/tools/catalog` 的出参 */
+/** 工具目录 —— `GET /v1/tools/catalog` 的出参 */
 export interface ToolCatalog {
   tools: AvailableTool[]
   defaultTools: string[]
@@ -385,7 +385,7 @@ export type ToolSelectionValue = string
  * ================================================================== */
 
 /**
- * 浏览器连接状态 —— `GET /v13/toolbox/browser/status` 的出参。
+ * 浏览器连接状态 —— `GET /v1/browsers/status` 的出参。
  *
  * 实测样例：`{"enabled":false,"connected":false,"extensionAvailable":false}`
  */
@@ -433,7 +433,7 @@ export interface ModelCredentialUpdatePayload {
 }
 
 /**
- * 新建 / 修改模型的出参 —— 与 `GET /v13/models` 的 `ModelInfo` 同形，
+ * 新建 / 修改模型的出参 —— 与 `GET /v1/models` 的 `ModelInfo` 同形，
  * **不含 `apiKey` / `baseUrl`**（实测：`{code,name,provider,description,webSearch}`）。
  */
 export type ModelMutationResult = ModelInfo
