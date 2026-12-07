@@ -8,7 +8,7 @@
  *   1. 统一信封  `{ success, message, errorCode, data }` —— 大部分端点
  *   2. 分页信封  信封 + **顶层** 分页字段（页码分页 total/size/current/pages；游标分页 size/hasMore/nextCursor）
  *      ⚠️ 分页字段在顶层，不在 data 里
- *   3. 裸响应  裸数组 / 裸对象（/v1/chat/tools、/v1/prompts/roles、/v1/audios/voices、/v1/manual-memories/chats 等）
+ *   3. 裸响应  裸数组 / 裸对象（/v1/chat/tools、/v1/prompts/roles、/v1/audios/voices、/v1/prompt-templates/** 等）
  *
  * 错误体是 Spring 默认形状 `{timestamp,status,error,message,path,errorCode?}`，`message` 是中文可直接展示。
  */
@@ -724,26 +724,4 @@ export interface VideoResultPayload {
 export interface VideoErrorPayload {
   taskId: string
   error: string
-}
-
-/* ==================================================================
- * 老接口裸数组（/v1/manual-memories/chats 等）
- * ================================================================== */
-
-/** GET /v1/manual-memories/chats 出参项（**裸数组**） */
-export interface InMemoryChatSummary {
-  chatId: string
-  messageCount: number
-  turnCount: number
-  /** epoch 毫秒 */
-  updatedAt: number
-}
-
-/** GET /v1/chat/chats/{chatId} 出参项（**裸数组**） */
-export interface MemoryWindowMessage {
-  role: string
-  messageType: string
-  content: string
-  /** assistant 的轮次号（1 起）；user 行恒为 0 */
-  turn: number
 }

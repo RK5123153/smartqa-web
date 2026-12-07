@@ -3,7 +3,7 @@
  * ---------------------------------------------------------------
  * 新接口统一信封：{ success, message, errorCode, data }
  * 老接口返回裸数组 / 裸对象（GET /v1/chat/tools、GET /v1/prompts/roles、
- * GET /v1/audios/voices、GET /v1/manual-memories/chats），用 `Bare*` 类型标注。
+ * GET /v1/audios/voices、GET /v1/prompt-templates/templates），用 `Bare*` 类型标注。
  */
 
 /** 统一响应信封 */
