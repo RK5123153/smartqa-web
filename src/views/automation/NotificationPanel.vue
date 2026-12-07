@@ -161,8 +161,8 @@
 /**
  * 站内通知面板
  * ---------------------------------------------------------------
- * 端点：`GET /v13/notification/list`（**GET + query**，游标分页）、
- *      `POST /v13/notification/read`（全部已读，返影响行数）
+ * 端点：`GET /v1/notifications/list`（**GET + query**，游标分页）、
+ *      `POST /v1/notifications/read`（全部已读，返影响行数）
  *
  * 🔴 **两处实测口径**：
  *   1. `data` 是**对象** `{items, pending, unread, readCount, nextCursor}`，**不是裸数组**。
@@ -304,7 +304,7 @@ async function handleLoadMore(): Promise<void> {
   }
 }
 
-/** 全部已读 —— `POST /v13/notification/read`（返影响行数） */
+/** 全部已读 —— `POST /v1/notifications/read`（返影响行数） */
 async function handleMarkAllRead(): Promise<void> {
   if (marking.value) return
   marking.value = true

@@ -5,8 +5,8 @@
         <div>
           <h2>向量库引擎</h2>
           <p class="section-description">
-            类型元数据来自 <code>GET /api/v13/engine/vector-store/types</code>（表单字段由后端下发），
-            实体清单来自 <code>POST /api/v13/engine/vector-store/list</code>。
+            类型元数据来自 <code>GET /v1/engines/vector-store/types</code>（表单字段由后端下发），
+            实体清单来自 <code>POST /v1/engines/vector-store/list</code>。
             <strong>密钥出参只有掩码</strong>，修改时留空即不改动。
           </p>
         </div>
@@ -53,10 +53,11 @@
               <t-tag v-if="entity.readonly" theme="default" variant="light" size="small">只读</t-tag>
             </div>
             <p class="resource-row__desc">
+              <template v-if="descriptionOf(entity)">{{ descriptionOf(entity) }}</template>
               <template v-if="probeUrlOf(entity.connectionConfig)">
                 地址：{{ probeUrlOf(entity.connectionConfig) }}
               </template>
-              <template v-else>（后端出参不含说明字段）</template>
+              <template v-else-if="!descriptionOf(entity)">（未填地址）</template>
               <template v-if="entity.updatedAt"> · 更新于 {{ entity.updatedAt }}</template>
             </p>
           </div>
@@ -232,21 +233,23 @@
 
 <script setup lang="ts">
 /**
- * 向量库引擎分区 —— `/v13/engine/vector-store/**`
+ * 向量库引擎分区 —— `/v1/engines/vector-store/**`
  * ---------------------------------------------------------------
  * 端点：
- *   GET  /v13/engine/vector-store/types   类型元数据（connectionFields / indexFields）
- *   POST /v13/engine/vector-store/list     实体清单
- *   POST /v13/engine/vector-store/create   新建
- *   POST /v13/engine/vector-store/update   修改（config 整体替换）
- *   POST /v13/engine/vector-store/delete   删除
- *   POST /v13/engine/vector-store/test     连通性测试
+ *   GET  /v1/engines/vector-store/types   类型元数据（connectionFields / indexFields）
+ *   POST /v1/engines/vector-store/list     实体清单
+ *   POST /v1/engines/vector-store/create   新建
+ *   POST /v1/engines/vector-store/update   修改（config 深合并）
+ *   POST /v1/engines/vector-store/delete   删除
+ *   POST /v1/engines/vector-store/test     连通性测试
  *
  * ⚠️ 三个必须知道的口径：
  *   1. `config` 的形状必须是 `{ engineType, connectionConfig }` —— 后端出参就按这两个键取；
  *   2. 密钥出参只有掩码（后端落库前挪进凭据表），所以编辑时敏感字段留空即「不改动」；
  *   3. `test` 只从 `config` **顶层**找 endpoint/baseUrl/url，而实体存的是嵌套的
  *      `connectionConfig.url`，所以这里用 `buildProbeConfig` 把地址拍平再发。
+ *
+ * ✅ `VectorStoreEntityVO` 现在**有** `description` 出参了，列表页直接展示。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -327,6 +330,11 @@ function displayNameOf(engineType: string | null): string {
 
 function probeUrlOf(config: EngineConfigMap | null | undefined): string | null {
   return pickProbeUrl(config)
+}
+
+/** 出参里的说明（后端 VO 已补出参，老数据可能是 null） */
+function descriptionOf(entity: VectorStoreEntity): string {
+  return (entity as { description?: string | null }).description ?? ''
 }
 
 /** 出参里的密钥本来就是掩码，原样列出即可（不要试图「还原」） */

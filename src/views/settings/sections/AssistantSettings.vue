@@ -5,8 +5,8 @@
         <div>
           <h2>助手偏好</h2>
           <p class="section-description">
-            来自 <code>GET /api/v13/settings/assistant</code>，保存走
-            <code>POST /api/v13/settings/assistant/update</code>。
+            来自 <code>GET /v1/settings/assistant</code>，保存走
+            <code>POST /v1/settings/assistant/update</code>。
           </p>
         </div>
         <t-button variant="outline" size="small" :loading="loading" @click="reload">
@@ -98,7 +98,7 @@
 
 <script setup lang="ts">
 /**
- * 助手偏好 —— `GET /v13/settings/assistant` + `POST /v13/settings/assistant/update`
+ * 助手偏好 —— `GET /v1/settings/assistant` + `POST /v1/settings/assistant/update`
  * ---------------------------------------------------------------
  * ⚠️ 后端入参 `displayName` 带 `@NotBlank`：**空串会被 `10001` 挡回来**。
  *    出参注释写着「空串 = 用默认名」，但校验不答应 —— 以实测为准，前端不做「清空」。

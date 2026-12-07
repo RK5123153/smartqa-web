@@ -1,7 +1,7 @@
 /**
  * 模型清单 store —— 带 TTL 缓存（5 分钟）+ 当前模型
  * ---------------------------------------------------------------
- * 数据源：`GET /api/v13/models`（统一信封，`data` 是数组）。
+ * 数据源：`GET /v1/models`（统一信封，`data` 是数组）。
  *
  * ⚠️ **当前模型的单一数据源在 settings store**（`settings.currentModelCode`）——
  *    这里只做「解析成 ModelInfo」和「写回」，不重复存一份 code。

@@ -184,11 +184,11 @@
 /**
  * 加入组织 —— 两条路：凭邀请码 / 搜组织后按 ID 申请
  * ---------------------------------------------------------------
- * 1. **凭邀请码**：`GET /v13/org/preview?inviteCode=…` 先预览（组织名 / 成员数 /
- *    要不要审批 / 我是不是已经在里面），确认无误再 `POST /v13/org/join`。
+ * 1. **凭邀请码**：`GET /v1/organizations/preview?inviteCode=…` 先预览（组织名 / 成员数 /
+ *    要不要审批 / 我是不是已经在里面），确认无误再 `POST /v1/organizations/join`。
  *    邀请码无效或过期后端报 20064。
- * 2. **搜索组织**：`POST /v13/org/search`（只搜 `searchable=true` 的），
- *    选一个再 `POST /v13/org/join-by-id`（可带角色和附言）。
+ * 2. **搜索组织**：`POST /v1/organizations/search`（只搜 `searchable=true` 的），
+ *    选一个再 `POST /v1/organizations/join-by-id`（可带角色和附言）。
  *
  * ⚠️ **组织开了「需审批」时，`join` / `join-by-id` 只是提交申请** —— 返回的组织里
  *    `myRole` 是 `null`，要等 admin 在「加入申请」里审批。所以这里的成功提示分两种。

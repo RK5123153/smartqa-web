@@ -206,8 +206,8 @@
  * 产物库
  * ---------------------------------------------------------------
  * 接入 `smartqa-service` §产物库（5 条，模块 smartqa-chat）：
- *   `POST /v13/artifact/list`、`POST /v13/artifact/delete`、
- *   `GET /v13/artifact/download`、`GET /v13/artifact/content`、`GET /v13/artifact/categories`
+ *   `POST /v1/artifacts/list`、`POST /v1/artifacts/delete`、
+ *   `GET /v1/artifacts/download`、`GET /v1/artifacts/content`、`GET /v1/artifacts/categories`
  *
  * 🔴 **口径**：
  *   - 分类 tab → **扩展名白名单数组** `fileTypes`（后端按扩展名过滤，前端照抄）；
@@ -358,7 +358,7 @@ function openPreview(item: Artifact): void {
 }
 
 /**
- * 下载 —— 走独立端点 `GET /v13/artifact/download`。
+ * 下载 —— 走独立端点 `GET /v1/artifacts/download`。
  *
  * ⚠️ 列表**不返 URL**，`sourcePath` 是存储相对路径不是可访问 URL，
  *    所以这里必须自己拉字节再起 objectURL。

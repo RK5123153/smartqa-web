@@ -2,9 +2,9 @@
  * 知识库文件上传 store —— 分片上传三步的进度队列
  * ---------------------------------------------------------------
  * 后端的三步协议（**顺序固定**）：
- *   1. `POST /customer-service/file/check`        → 秒传 / 断点续传判断
- *   2. `POST /customer-service/file/upload-chunk` → 逐片上传（`chunkNumber` 从 0 开始）
- *   3. `POST /customer-service/file/merge-chunk`  → 合并成完整文件并登记进知识库
+ *   1. `POST /v1/files/check`        → 秒传 / 断点续传判断
+ *   2. `POST /v1/files/upload-chunk` → 逐片上传（`chunkNumber` 从 0 开始）
+ *   3. `POST /v1/files/merge-chunk`  → 合并成完整文件并登记进知识库
  *
  * 队列（`stores/uploadQueue.ts`）负责：限并发 2 / 取消 / 重试 / 进度广播。
  * 这个 store 负责：把三步的进度表达成任务状态（stage）。

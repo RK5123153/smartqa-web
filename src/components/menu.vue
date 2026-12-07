@@ -200,11 +200,11 @@
         <div class="user-bar">
           <div class="user-button" @click="toggleUserMenu">
             <div class="user-avatar">
-              <span class="avatar-placeholder">S</span>
+              <span class="avatar-placeholder">{{ userInitial }}</span>
             </div>
             <div v-if="!sidebarCollapsed" class="user-info">
-              <div class="user-name">SmartQA</div>
-              <div class="user-email">智能问答平台</div>
+              <div class="user-name">{{ userDisplayName }}</div>
+              <div class="user-email">{{ userSubtitle }}</div>
             </div>
           </div>
         </div>
@@ -244,6 +244,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
 import PanelResizeHandle from './PanelResizeHandle.vue'
+import { logout } from '@/api/auth'
+import { getAuthSession, type AuthUser } from '@/utils/auth'
 import { useSidebarLayout } from '@/composables/useSidebarLayout'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useSidebarSessions, type SidebarSession } from '@/composables/useSidebarSessions'
@@ -422,6 +424,24 @@ async function confirmDelete(session: SidebarSession) {
 
 /* ---------------- 用户菜单 ---------------- */
 
+/** 当前登录用户（登录态里带的 user 对象） */
+const currentUser = ref<AuthUser | null>(null)
+
+/** 侧边栏展示用的用户信息 */
+const userDisplayName = computed(
+  () => currentUser.value?.displayName || currentUser.value?.username || 'SmartQA',
+)
+const userSubtitle = computed(
+  () => currentUser.value?.email || currentUser.value?.username || '智能问答平台',
+)
+/** 头像占位字母（取展示名首字符） */
+const userInitial = computed(() => (userDisplayName.value || 'S').slice(0, 1).toUpperCase())
+
+/** 从本地登录态里读当前用户 */
+function loadCurrentUser(): void {
+  currentUser.value = getAuthSession()?.user ?? null
+}
+
 function toggleUserMenu() {
   userMenuVisible.value = !userMenuVisible.value
 }
@@ -431,9 +451,23 @@ function pickTheme(mode: ThemeMode) {
   userMenuVisible.value = false
 }
 
-function handleLogout() {
+/**
+ * 退出登录 —— `POST /v1/auth/logout`。
+ *
+ * ⚠️ **服务端吊销失败也要清本地 token** —— `logout()` 内部已经 `finally` 清了，
+ *    否则本地会留着一个必然失效的 token，用户会一直收到 401。
+ */
+async function handleLogout(): Promise<void> {
   userMenuVisible.value = false
-  MessagePlugin.info('当前版本未接入账号体系，无需退出登录。')
+  try {
+    await logout()
+    MessagePlugin.success('已退出登录')
+  } catch (err) {
+    // 服务端吊销失败不阻塞退出 —— 本地会话已经清掉了
+    MessagePlugin.warning(err instanceof Error && err.message ? err.message : '退出登录失败')
+  } finally {
+    await router.replace({ path: '/login' }).catch(() => {})
+  }
 }
 
 function onDocumentClick(event: MouseEvent) {
@@ -446,6 +480,7 @@ function onDocumentClick(event: MouseEvent) {
 
 onMounted(() => {
   document.addEventListener('click', onDocumentClick)
+  loadCurrentUser()
   void load()
 })
 

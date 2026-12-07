@@ -4,7 +4,7 @@
     <div class="panel-head">
       <div class="panel-head__text">
         <h3>浏览器连接</h3>
-        <p>来自 <code>GET /v13/toolbox/browser/status</code>。</p>
+        <p>来自 <code>GET /v1/browsers/status</code>。</p>
       </div>
       <div class="panel-head__actions">
         <t-button variant="outline" size="small" :loading="browserLoading" @click="loadBrowser">
@@ -48,8 +48,8 @@
       <div class="panel-head__text">
         <h3>工具目录</h3>
         <p>
-          来自 <code>GET /v13/toolbox/tools/catalog</code>，选择存到
-          <code>POST /v13/toolbox/tools/selection</code>。
+          来自 <code>GET /v1/tools/catalog</code>，选择存到
+          <code>POST /v1/tools/selection</code>。
           只有「开关托管」的工具能勾选。
         </p>
       </div>
@@ -135,8 +135,8 @@
       <div class="panel-head__text">
         <h3>模型管理</h3>
         <p>
-          清单来自 <code>GET /v13/models</code>（只读），写操作走
-          <code>POST /v13/models/create|update|delete|credential/*</code>。
+          清单来自 <code>GET /v1/models</code>（只读），写操作走
+          <code>POST /v1/models/create|update|delete|credential/*</code>。
         </p>
       </div>
       <div class="panel-head__actions">
@@ -154,7 +154,7 @@
     <t-alert v-if="modelsError" theme="error" :message="modelsError" class="panel-alert" />
     <t-alert
       theme="warning"
-      message="清单口径提示：GET /v13/models 只列「provider 在 application-models.yml 里配了 key」的模型，且带 30 秒内存缓存 —— 新建/修改的模型写的是数据库，不一定立刻出现在这个清单里。"
+      message="清单口径提示：GET /v1/models 只列「provider 在 application-models.yml 里配了 key」的模型，且带 30 秒内存缓存 —— 新建/修改的模型写的是数据库，不一定立刻出现在这个清单里。"
       class="panel-alert"
     />
 
@@ -164,7 +164,7 @@
         compact
         icon="control-platform"
         title="清单里没有模型"
-        description="GET /v13/models 没有返回任何模型。"
+        description="GET /v1/models 没有返回任何模型。"
       />
       <div v-else class="resource-list">
         <article v-for="model in models" :key="model.code" class="resource-row">
@@ -309,17 +309,17 @@
  * 工具与模型面板
  * ---------------------------------------------------------------
  * 三块内容：
- *   1. 浏览器连接状态 —— `GET /v13/toolbox/browser/status`
+ *   1. 浏览器连接状态 —— `GET /v1/browsers/status`
  *   2. 工具目录 + 保存选择 —— `GET tools/catalog`、`GET/POST tools/selection`
  *   3. 模型管理 —— 读走 `src/api/catalog` 的 `getModelList()`（**不改它**），
- *      写走 `/v13/models/create|update|delete|credential/update|credential/status`
+ *      写走 `/v1/models/create|update|delete|credential/update|credential/status`
  *
  * ⚠️ **四个必须记住的口径**：
  *   1. **凭据只写不读** —— 出参只有 `{ configured, masked }`。
  *   2. **`POST tools/selection` 不能传空串**（后端 `@NotBlank` → `10001`），
  *      「全关」要传 `none`；全开传 `all`。
  *   3. **`GET tools/selection` 没存过时返回 `null`**（不是空串）—— 当成「走默认值」。
- *   4. **新建的模型不一定出现在 `GET /v13/models`** —— 读接口只给
+ *   4. **新建的模型不一定出现在 `GET /v1/models`** —— 读接口只给
  *      「provider 在 application-models.yml 里配了 key」的模型 + 30 秒缓存，
  *      写接口写的是 DB。界面如实提示，**不伪造列表**。
  */

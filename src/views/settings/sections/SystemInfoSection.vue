@@ -44,7 +44,7 @@
         <div class="setting-info">
           <label>接口探活</label>
           <p class="desc">
-            以 <code>GET /api/v13/models</code> 作为探活接口 —— 它返回模型清单，
+            以 <code>GET /v1/models</code> 作为探活接口 —— 它返回模型清单，
             是后端最轻量的可用性信号。
           </p>
         </div>
@@ -72,7 +72,7 @@
 /**
  * 系统信息
  * ---------------------------------------------------------------
- * 后端没有「系统信息」接口，这里用最轻量的 `GET /api/v13/models` 做连通性探测，
+ * 后端没有「系统信息」接口，这里用最轻量的 `GET /v1/models` 做连通性探测，
  * 顺带展示模型数量。前端版本从 package.json 读取。
  */
 import { onMounted, ref } from 'vue'

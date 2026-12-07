@@ -5,8 +5,8 @@
         <div>
           <h2>任务队列</h2>
           <p class="section-description">
-            来自 <code>GET /api/customer-service/runtime/queue/list</code> 的实时快照，
-            任务明细走 <code>POST /api/customer-service/runtime/task/list</code>（游标分页）。
+            来自 <code>GET /v1/queues/list</code> 的实时快照，
+            任务明细走 <code>POST /v1/queues/task/list</code>（游标分页）。
             队列宿主是知识库的 worker 进程，取不到指标时后端会返回
             <code>available=false</code>，本页面**不做任何兜底假数据**。
           </p>
@@ -258,7 +258,7 @@
 
 <script setup lang="ts">
 /**
- * 任务队列 —— `/customer-service/runtime/**`（4 条）
+ * 任务队列 —— `/v1/queues/**`（4 条）
  * ---------------------------------------------------------------
  * 契约真源：`smartqa-service/docs/BACKFILL-API.md` §任务队列。
  *

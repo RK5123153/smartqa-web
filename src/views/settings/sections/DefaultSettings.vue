@@ -14,7 +14,7 @@
         <div class="setting-info">
           <label>默认模型</label>
           <p class="desc">
-            对话时预选的模型。清单来自 <code>GET /api/v13/models</code>。
+            对话时预选的模型。清单来自 <code>GET /v1/models</code>。
           </p>
         </div>
         <div class="setting-control">
@@ -66,7 +66,7 @@
           <label>启用工具</label>
           <p class="desc">
             勾选后随请求传给后端（<code>?tools=</code>）。清单来自
-            <code>GET /api/v2/ai/tools</code>，不可用的工具无法勾选。
+            <code>GET /v1/chat/tools</code>，不可用的工具无法勾选。
           </p>
         </div>
         <div class="setting-control default-tools-control">
@@ -142,8 +142,8 @@
  * 默认对话设置
  * ---------------------------------------------------------------
  * 数据源：
- *   - 模型清单 `GET /api/v13/models`（models store，5 分钟 TTL）
- *   - 工具清单 `GET /api/v2/ai/tools`（裸数组）
+ *   - 模型清单 `GET /v1/models`（models store，5 分钟 TTL）
+ *   - 工具清单 `GET /v1/chat/tools`（裸数组）
  * 持久化：settings store → localStorage `smartqa.settings`（apistate 的命名空间）。
  */
 import { computed, onMounted, ref } from 'vue'

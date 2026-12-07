@@ -5,8 +5,8 @@
         <div>
           <h2>联网搜索</h2>
           <p class="section-description">
-            供应商类型来自 <code>GET /api/v13/engine/web-search/types</code>（表单字段由后端下发），
-            清单来自 <code>POST /api/v13/engine/web-search/list</code>。
+            供应商类型来自 <code>GET /v1/engines/web-search/types</code>（表单字段由后端下发），
+            清单来自 <code>POST /v1/engines/web-search/list</code>。
             <strong>凭据出参只有 <code>{ configured, masked }</code>，明文永不回下发</strong>。
           </p>
         </div>
@@ -245,16 +245,16 @@
 
 <script setup lang="ts">
 /**
- * 联网搜索分区 —— `/v13/engine/web-search/**`
+ * 联网搜索分区 —— `/v1/engines/web-search/**`
  * ---------------------------------------------------------------
  * 端点：
- *   GET  /v13/engine/web-search/types   类型元数据（决定要填哪些参数）
- *   POST /v13/engine/web-search/list     供应商清单
- *   POST /v13/engine/web-search/create   新建
- *   POST /v13/engine/web-search/update   修改（改全部，含 parameters）
- *   POST /v13/engine/web-search/patch    **只改展示属性**（名字 / 说明 / 是否默认）
- *   POST /v13/engine/web-search/delete   删除
- *   POST /v13/engine/web-search/test     连通性测试
+ *   GET  /v1/engines/web-search/types   类型元数据（决定要填哪些参数）
+ *   POST /v1/engines/web-search/list     供应商清单
+ *   POST /v1/engines/web-search/create   新建
+ *   POST /v1/engines/web-search/update   修改（改全部，含 parameters）
+ *   POST /v1/engines/web-search/patch    **只改展示属性**（名字 / 说明 / 是否默认）
+ *   POST /v1/engines/web-search/delete   删除
+ *   POST /v1/engines/web-search/test     连通性测试
  *
  * ⚠️ 三个必须知道的口径：
  *   1. API Key 走 `parameters.apiKey`，后端落库前挪进凭据表 —— 出参

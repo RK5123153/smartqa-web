@@ -61,7 +61,7 @@
         <section class="editor-section">
           <h3 class="section-title">类型与模型</h3>
           <p class="section-desc">
-            类型预设来自 <code>GET /v13/agent/type-presets</code>，选中后会把系统提示词模板、工具白名单、
+            类型预设来自 <code>GET /v1/agents/type-presets</code>，选中后会把系统提示词模板、工具白名单、
             知识库范围一次性填好，之后可以逐项改。
           </p>
 
@@ -149,7 +149,7 @@
               </t-select>
             </div>
             <p class="form-tip">
-              来自 <code>GET /v13/agent/placeholders</code>，按提示词字段类型分组。
+              来自 <code>GET /v1/agents/placeholders</code>，按提示词字段类型分组。
               占位符由后端在渲染提示词时替换，这里只做展示。
             </p>
             <ul v-if="currentPlaceholders.length" class="placeholder-list">
@@ -170,7 +170,7 @@
             <t-button variant="text" size="small" @click="applyDefaultTools">恢复默认工具</t-button>
           </div>
           <p class="section-desc">
-            来自 <code>GET /v13/agent/tools</code>。标红的是破坏性工具（会改写 Wiki）。
+            来自 <code>GET /v1/agents/tools</code>。标红的是破坏性工具（会改写 Wiki）。
             「开关管理」的工具不在勾选列表里，由联网搜索 / 沙箱等开关控制。
           </p>
 
@@ -336,7 +336,7 @@
             </t-button>
           </div>
           <p class="section-desc">
-            智能体自己配一组开场问题，<code>POST /v13/agent/suggested-questions</code> 返回的就是它
+            智能体自己配一组开场问题，<code>POST /v1/agents/suggested-questions</code> 返回的就是它
             （后端够不着知识库，做不了「按知识库内容自动生成」）。
           </p>
           <t-tag-input v-model="form.starterQuestions" placeholder="输入一个问题后回车" class="tag-input" />
@@ -372,12 +372,12 @@
  * Agent 编辑器弹窗（新建 / 编辑）
  * ---------------------------------------------------------------
  * 用到的后端端点：
- *   - `GET  /v13/agent/placeholders`  占位符目录（提示词字段能填什么）
- *   - `GET  /v13/agent/type-presets`  类型预设（选中后预填配置）
- *   - `GET  /v13/agent/tools`         工具目录（分组 / 危险标记 / 知识库能力要求）
- *   - `POST /v13/agent/detail`        编辑模式下回填表单
- *   - `POST /v13/agent/create|update` 保存
- *   - `POST /v13/agent/suggested-questions` 预览开场推荐问题
+ *   - `GET  /v1/agents/placeholders`  占位符目录（提示词字段能填什么）
+ *   - `GET  /v1/agents/type-presets`  类型预设（选中后预填配置）
+ *   - `GET  /v1/agents/tools`         工具目录（分组 / 危险标记 / 知识库能力要求）
+ *   - `POST /v1/agents/detail`        编辑模式下回填表单
+ *   - `POST /v1/agents/create|update` 保存
+ *   - `POST /v1/agents/suggested-questions` 预览开场推荐问题
  *
  * ⚠️ **编辑是全指针语义**：没带的字段保留原值。所以这里只在用户真的填了值时才带上对应字段，
  *    数字留空 = 不带（保留原值），清空下拉 = 带空串（清空）。

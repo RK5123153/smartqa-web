@@ -5,8 +5,8 @@
         <div>
           <h2>空间信息</h2>
           <p class="section-description">
-            来自 <code>GET /api/v13/tenant/info</code>，保存走
-            <code>POST /api/v13/tenant/update</code>。
+            来自 <code>GET /v1/tenants/info</code>，保存走
+            <code>POST /v1/tenants/update</code>。
             <strong>后端只开放「名称 + 描述」两个可编辑字段。</strong>
           </p>
         </div>
@@ -150,7 +150,7 @@
 
 <script setup lang="ts">
 /**
- * 空间信息（租户） —— `GET /v13/tenant/info` + `POST /v13/tenant/update`
+ * 空间信息（租户） —— `GET /v1/tenants/info` + `POST /v1/tenants/update`
  * ---------------------------------------------------------------
  * ⚠️ 更新接口**只开放「名称 + 描述」**（和 WeKnora 一致）；`status` / `business` /
  *    `storageQuota` / `storageUsed` 后端会返回但改不了，这里如实只读展示。

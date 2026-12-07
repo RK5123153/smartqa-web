@@ -90,6 +90,17 @@ export interface SendPayload {
   images?: UploadedImage[]
   /** @提及的资源 */
   mentionedItems?: MentionItem[]
+  /**
+   * 智能体 ID（catalog `t_ai_agent.id`）。
+   *
+   * ⚠️ **`undefined` = 不传这个字段** —— 后端按「没传」处理，
+   *    行为与没有智能体这个概念时逐字段一致。`JSON.stringify` 会把
+   *    值为 `undefined` 的键整个丢掉，所以请求体跟改造前一模一样。
+   *
+   * 合并规则：**请求显式传了的优先，智能体只填请求没传的那几项**
+   *    （系统提示词 / 模型 / 温度 / 工具 / 联网搜索）。
+   */
+  agentId?: number
 }
 
 export interface UseChatStreamOptions {
@@ -189,8 +200,9 @@ function reindexTurns(list: ChatMessage[]): void {
 /* ==================================================================
  * multipart SSE（看图说话）
  * ------------------------------------------------------------------
- * `POST /v9/ai/generateStream` 是 multipart：文件字段 `file` + `message` + `model`。
+ * `POST /v1/multimodal-chats/generateStream` 是 multipart：文件字段 `file` + `message` + `model`。
  * ⚠️ 不能手写 Content-Type —— 浏览器要自己带 boundary。
+ * ⚠️ 这个通道**不支持 agentId**（后端主对话接口才认智能体）。
  * ================================================================== */
 
 function openMultipartChatStream(
@@ -322,6 +334,12 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamResul
    * 初始状态（content 空、status 'streaming'），收尾时读到的是过期数据。
    */
   let inFlightId: string | null = null
+  /**
+   * 上一轮用的智能体 ID。
+   *
+   * ⚠️ 「重新生成」必须沿用**同一个**智能体 —— 否则回滚后重发就换了个配置。
+   */
+  let lastAgentId: number | undefined
 
   /**
    * 收尾「正在流式输出」的那条助手消息。
@@ -535,6 +553,9 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamResul
     abort()
     error.value = null
 
+    // 记下这一轮用的智能体，「重新生成」要沿用
+    lastAgentId = payload.agentId
+
     pushUserMessage({ ...payload, message: text })
     const assistant = pushAssistantMessage()
     const myGeneration = generation
@@ -549,11 +570,15 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamResul
       form.append('file', payload.images[0].file, payload.images[0].name)
       form.append('message', text || '描述一下这张图片')
       if (payload.modelName) form.append('model', payload.modelName)
-      handle = openMultipartChatStream('/v9/ai/generateStream', form, createHandlers(assistant, myGeneration))
+      handle = openMultipartChatStream(
+        '/v1/multimodal-chats/generateStream',
+        form,
+        createHandlers(assistant, myGeneration),
+      )
     } else {
       handle = openChatStream(
         {
-          url: '/chat/completion',
+          url: '/v1/chat/completions',
           method: 'POST',
           body: {
             message: text,
@@ -562,6 +587,8 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamResul
             networkSearch: payload.networkSearch === true,
             temperature: payload.temperature,
             tools: payload.tools,
+            // ⚠️ 不选智能体时这里是 `undefined` → 这个键不会出现在请求体里
+            agentId: payload.agentId,
           },
         },
         createHandlers(assistant, myGeneration),
@@ -638,6 +665,8 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamResul
       modelName: model ?? undefined,
       images: question.images,
       mentionedItems: question.mentionedItems,
+      // ⚠️ 沿用上一轮的智能体 —— 换了配置就不是「重新生成」了
+      agentId: lastAgentId,
     })
   }
 

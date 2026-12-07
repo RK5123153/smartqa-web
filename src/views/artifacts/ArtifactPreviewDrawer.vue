@@ -119,7 +119,7 @@
 /**
  * 产物预览抽屉
  * ---------------------------------------------------------------
- * 数据源：`GET /v13/artifact/content`（产物库 5 条之一）。
+ * 数据源：`GET /v1/artifacts/content`（产物库 5 条之一）。
  *
  * 🔴 **口径：`ArtifactContentVO.fileType` 是「预览类型」，不是扩展名**
  *    - `markdown` → marked 渲染 + DOMPurify 消毒

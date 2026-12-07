@@ -5,9 +5,9 @@
         <div>
           <h2>解析引擎</h2>
           <p class="section-description">
-            引擎清单来自 <code>GET /api/v13/engine/parser/list</code>，连接配置来自
-            <code>GET /api/v13/engine/parser/config</code>。
-            <strong>密钥不下发</strong>（出参里压根没有密钥字段），可用性由后端带超时探测后给出。
+            引擎清单来自 <code>GET /v1/engines/parser/list</code>，连接配置来自
+            <code>GET /v1/engines/parser/config</code>。
+            <strong>密钥不下发明文</strong>（出参里给的是掩码），可用性由后端带超时探测后给出。
           </p>
         </div>
         <t-button variant="outline" size="small" :loading="loading" @click="reload">
@@ -73,7 +73,7 @@
           <div class="setting-info">
             <span class="setting-label">重连 docreader</span>
             <p class="setting-desc">
-              <code>POST /api/v13/engine/parser/reconnect</code>，地址必填（空会抛
+              <code>POST /v1/engines/parser/reconnect</code>，地址必填（空会抛
               <code>10001</code>）。结果文案由后端给出，原样展示。
             </p>
           </div>
@@ -115,9 +115,8 @@
           <div class="setting-info">
             <span class="setting-label">连接配置</span>
             <p class="setting-desc">
-              <code>POST /api/v13/engine/parser/config/update</code>（单例：改和建走同一个入口）。
-              <strong>只有下面这些字段会真正落库</strong>——后端不搬运布尔开关与密钥，
-              所以这里不渲染它们，免得看起来保存成功了其实没有。
+              <code>POST /v1/engines/parser/config/update</code>（单例：改和建走同一个入口）。
+              <strong>下面三组字段都会真正落库</strong>：连接地址、功能开关、密钥。
             </p>
           </div>
           <div class="setting-control parser-actions">
@@ -130,6 +129,7 @@
           </div>
         </div>
 
+        <!-- 连接地址（13 个字符串字段） -->
         <div v-for="field in CONFIG_FIELDS" :key="field.key" class="setting-row">
           <div class="setting-info">
             <span class="setting-label">{{ field.label }}</span>
@@ -147,24 +147,100 @@
           </div>
         </div>
       </div>
+
+      <!-- ============ 功能开关（10 个布尔字段） ============ -->
+      <div class="settings-group">
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">功能开关</span>
+            <p class="setting-desc">
+              三态：<strong>未配置</strong>（走后端默认）/ <strong>开</strong> /
+              <strong>关</strong>。后端区分「从没配过」和「显式关掉」，
+              所以「关」是能被真正记下来的。
+            </p>
+          </div>
+        </div>
+
+        <div v-for="field in BOOL_FIELDS" :key="field.key" class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">{{ field.label }}</span>
+            <p class="setting-desc">{{ field.hint }}</p>
+          </div>
+          <div class="setting-control parser-switch">
+            <t-switch
+              :value="boolForm[field.key] === true"
+              :aria-label="field.label"
+              @change="(value: boolean) => onBoolChange(field.key, value)"
+            />
+            <t-tag v-if="boolForm[field.key] === null" theme="default" variant="light" size="small">
+              未配置
+            </t-tag>
+            <t-button
+              v-else
+              variant="text"
+              size="small"
+              theme="primary"
+              @click="onBoolChange(field.key, null)"
+            >
+              不修改
+            </t-button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 密钥（3 个） ============ -->
+      <div class="settings-group">
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">密钥</span>
+            <p class="setting-desc">
+              读回来的是<strong>掩码</strong>（形如 <code>sk-a****yz</code>），不是明文。
+              <strong>留空 = 不修改</strong>；填了新值才会下发。
+            </p>
+          </div>
+        </div>
+
+        <div v-for="field in SECRET_FIELDS" :key="field.key" class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">{{ field.label }}</span>
+            <p class="setting-desc">{{ field.hint }}</p>
+          </div>
+          <div class="setting-control">
+            <t-input
+              :value="secretForm[field.key]"
+              class="parser-field"
+              type="password"
+              :placeholder="secretPlaceholder(field.key)"
+              clearable
+              :aria-label="field.label"
+              @change="(value: unknown) => onSecretChange(field.key, value)"
+            />
+          </div>
+        </div>
+      </div>
     </t-loading>
   </div>
 </template>
 
 <script setup lang="ts">
 /**
- * 解析引擎分区 —— `/v13/engine/parser/**`
+ * 解析引擎分区 —— `/v1/engines/parser/**`
  * ---------------------------------------------------------------
  * 端点：
- *   GET  /v13/engine/parser/list            引擎清单 + docreader 连接状态
- *   GET  /v13/engine/parser/config          连接配置（密钥不下发）
- *   POST /v13/engine/parser/config/update   保存配置（单例）
- *   POST /v13/engine/parser/check           用草稿参数重算可用性（不落库）
- *   POST /v13/engine/parser/reconnect       重连 docreader（地址必填）
+ *   GET  /v1/engines/parser/list            引擎清单 + docreader 连接状态
+ *   GET  /v1/engines/parser/config          连接配置（密钥给的是掩码）
+ *   POST /v1/engines/parser/config/update   保存配置（单例）
+ *   POST /v1/engines/parser/check           用草稿参数重算可用性（不落库）
+ *   POST /v1/engines/parser/reconnect       重连 docreader（地址必填）
  *
- * ⚠️ 关键口径：`parser/config/update` **只搬运 13 个字符串字段**，
- *    `ParserEngineConfigVO` 里的布尔开关与三个密钥字段后端既不读也不写。
- *    所以这里只渲染真正会落库的字段 —— 渲染了也保存不上，是骗人。
+ * ✅ 后端读写两侧都补齐了：**26 个字段全搬运**（13 字符串 + 10 布尔 + 3 密钥）。
+ *    布尔开关显式 `false` 也会落库；密钥明文进凭据表、config 里只留掩码。
+ *
+ * ⚠️ **三态语义**：布尔字段是 `boolean | null` —— null = 从没配过（走后端默认），
+ *    false = 显式关掉。后端靠这个区分「显式 false 也落库」和「null 不下发」。
+ *
+ * ⚠️ **密钥绝不回传掩码**：后端 `extractSecrets` 会把含 `****` 的值跳过
+ *    （不当明文再存一遍），但更稳妥的做法是**没改就不下发**。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
@@ -174,11 +250,24 @@ import {
   reconnectParser,
   updateParserConfig,
 } from '@/api/engine'
-import type { ParserEngineConfig, ParserEngineListResult } from '@/types/engine'
+import type {
+  ParserEngineConfig,
+  ParserEngineConfigBoolKey,
+  ParserEngineConfigSecretKey,
+  ParserEngineConfigStringKey,
+  ParserEngineListResult,
+} from '@/types/engine'
 
-/** 真正会落库的字段（顺序即展示顺序） */
+/** 13 个连接字段（字符串） */
+type ParserStringKey = ParserEngineConfigStringKey
+/** 10 个功能开关（布尔，三态） */
+type ParserBoolKey = ParserEngineConfigBoolKey
+/** 3 个密钥 */
+type ParserSecretKey = ParserEngineConfigSecretKey
+
+/** 真正会落库的连接字段（顺序即展示顺序） */
 const CONFIG_FIELDS: Array<{
-  key: keyof ParserEngineConfig
+  key: ParserStringKey
   label: string
   hint: string
   placeholder: string
@@ -217,18 +306,8 @@ const CONFIG_FIELDS: Array<{
     placeholder: '选填',
   },
   { key: 'mineruLanguage', label: 'MinerU 语言', hint: '后端原样存取。', placeholder: '选填' },
-  {
-    key: 'mineruCloudModel',
-    label: 'MinerU 云端模型',
-    hint: '后端原样存取。',
-    placeholder: '选填',
-  },
-  {
-    key: 'mineruCloudLanguage',
-    label: 'MinerU 云端语言',
-    hint: '后端原样存取。',
-    placeholder: '选填',
-  },
+  { key: 'mineruCloudModel', label: 'MinerU 云端模型', hint: '后端原样存取。', placeholder: '选填' },
+  { key: 'mineruCloudLanguage', label: 'MinerU 云端语言', hint: '后端原样存取。', placeholder: '选填' },
   {
     key: 'paddleocrVlEndpoint',
     label: 'PaddleOCR-VL 地址',
@@ -240,6 +319,59 @@ const CONFIG_FIELDS: Array<{
     label: 'PaddleOCR-VL 云端模型',
     hint: '后端原样存取。',
     placeholder: '选填',
+  },
+]
+
+/** 功能开关（10 个布尔字段） */
+const BOOL_FIELDS: Array<{ key: ParserBoolKey; label: string; hint: string }> = [
+  { key: 'mineruEnableFormula', label: 'MinerU 公式识别', hint: '关闭后 MinerU 不做公式识别。' },
+  { key: 'mineruEnableTable', label: 'MinerU 表格识别', hint: '关闭后 MinerU 不做表格识别。' },
+  { key: 'mineruEnableOcr', label: 'MinerU OCR 识别', hint: '关闭后 MinerU 不做 OCR。' },
+  {
+    key: 'mineruCloudEnableFormula',
+    label: 'MinerU 云端公式识别',
+    hint: '关闭后 MinerU 云端不做公式识别。',
+  },
+  {
+    key: 'mineruCloudEnableTable',
+    label: 'MinerU 云端表格识别',
+    hint: '关闭后 MinerU 云端不做表格识别。',
+  },
+  { key: 'mineruCloudEnableOcr', label: 'MinerU 云端 OCR 识别', hint: '关闭后 MinerU 云端不做 OCR。' },
+  {
+    key: 'paddleocrVlUseSealRecognition',
+    label: 'PaddleOCR-VL 印章识别',
+    hint: '关闭后 PaddleOCR-VL 不做印章识别。',
+  },
+  {
+    key: 'paddleocrVlUseChartRecognition',
+    label: 'PaddleOCR-VL 图表识别',
+    hint: '关闭后 PaddleOCR-VL 不做图表识别。',
+  },
+  {
+    key: 'paddleocrVlCloudUseSealRecognition',
+    label: 'PaddleOCR-VL 云端印章识别',
+    hint: '关闭后 PaddleOCR-VL 云端不做印章识别。',
+  },
+  {
+    key: 'paddleocrVlCloudUseChartRecognition',
+    label: 'PaddleOCR-VL 云端图表识别',
+    hint: '关闭后 PaddleOCR-VL 云端不做图表识别。',
+  },
+]
+
+/** 密钥（3 个） */
+const SECRET_FIELDS: Array<{ key: ParserSecretKey; label: string; hint: string }> = [
+  { key: 'mineruApiKey', label: 'MinerU API Key', hint: '调用 MinerU 云端服务用的密钥。' },
+  {
+    key: 'mineruServerApiKey',
+    label: 'MinerU 服务端 API Key',
+    hint: '自建 MinerU 服务的鉴权密钥。',
+  },
+  {
+    key: 'paddleocrVlCloudToken',
+    label: 'PaddleOCR-VL 云端 Token',
+    hint: '调用 PaddleOCR-VL 云端服务用的令牌。',
   },
 ]
 
@@ -259,6 +391,19 @@ function emptyConfig(): ParserEngineConfig {
     mineruCloudLanguage: null,
     paddleocrVlEndpoint: null,
     paddleocrVlCloudModel: null,
+    mineruEnableFormula: null,
+    mineruEnableTable: null,
+    mineruEnableOcr: null,
+    mineruCloudEnableFormula: null,
+    mineruCloudEnableTable: null,
+    mineruCloudEnableOcr: null,
+    paddleocrVlUseSealRecognition: null,
+    paddleocrVlUseChartRecognition: null,
+    paddleocrVlCloudUseSealRecognition: null,
+    paddleocrVlCloudUseChartRecognition: null,
+    mineruApiKey: null,
+    mineruServerApiKey: null,
+    paddleocrVlCloudToken: null,
   }
 }
 
@@ -276,7 +421,7 @@ const reconnectAddr = ref('')
 const reconnectMsg = ref('')
 
 /** 表单值统一用字符串（后端字段都是 String），提交时空串转 null */
-const form = reactive<Record<keyof ParserEngineConfig, string>>({
+const form = reactive<Record<ParserStringKey, string>>({
   docreaderAddr: '',
   docreaderTransport: '',
   mineruEndpoint: '',
@@ -290,6 +435,34 @@ const form = reactive<Record<keyof ParserEngineConfig, string>>({
   mineruCloudLanguage: '',
   paddleocrVlEndpoint: '',
   paddleocrVlCloudModel: '',
+})
+
+/** 开关当前值（true / false / null=未配置） */
+const boolForm = reactive<Record<ParserBoolKey, boolean | null>>({
+  mineruEnableFormula: null,
+  mineruEnableTable: null,
+  mineruEnableOcr: null,
+  mineruCloudEnableFormula: null,
+  mineruCloudEnableTable: null,
+  mineruCloudEnableOcr: null,
+  paddleocrVlUseSealRecognition: null,
+  paddleocrVlUseChartRecognition: null,
+  paddleocrVlCloudUseSealRecognition: null,
+  paddleocrVlCloudUseChartRecognition: null,
+})
+
+/** 密钥输入框的值 —— 空 = 不修改 */
+const secretForm = reactive<Record<ParserSecretKey, string>>({
+  mineruApiKey: '',
+  mineruServerApiKey: '',
+  paddleocrVlCloudToken: '',
+})
+
+/** 服务端已配置的密钥掩码（只用于展示，不回传） */
+const maskedSecrets = reactive<Record<ParserSecretKey, string | null>>({
+  mineruApiKey: null,
+  mineruServerApiKey: null,
+  paddleocrVlCloudToken: null,
 })
 
 /** 清单区展示哪一份：有草稿检查结果就用它，否则用落库的那份 */
@@ -308,27 +481,62 @@ function toMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback
 }
 
-/** 把后端配置灌进表单（null → 空串） */
+/** 把后端配置灌进表单（null → 空串；布尔保留三态；密钥只记掩码） */
 function fillForm(config: ParserEngineConfig | null): void {
   const source = config ?? emptyConfig()
   for (const field of CONFIG_FIELDS) {
     const value = source[field.key]
     form[field.key] = typeof value === 'string' ? value : ''
   }
+  for (const field of BOOL_FIELDS) {
+    boolForm[field.key] = typeof source[field.key] === 'boolean' ? source[field.key] : null
+  }
+  for (const field of SECRET_FIELDS) {
+    maskedSecrets[field.key] = source[field.key] ?? null
+    secretForm[field.key] = ''
+  }
 }
 
-/** 表单 → 请求体（空串转 null，后端 `putIfPresent` 会跳过） */
+/**
+ * 表单 → 请求体。
+ *
+ * ⚠️ **空串 / null = 不下发该字段**（后端 `putIfPresent` 会跳过，后端保留原值）：
+ *   - 字符串空串 → null；
+ *   - 布尔 null → 不下发（「未配置」）；
+ *   - 密钥留空 → null（**绝不能把掩码回传回去**）。
+ */
 function buildPayload(): ParserEngineConfig {
   const payload = emptyConfig()
   for (const field of CONFIG_FIELDS) {
     const value = form[field.key].trim()
     payload[field.key] = value ? value : null
   }
+  for (const field of BOOL_FIELDS) {
+    payload[field.key] = boolForm[field.key]
+  }
+  for (const field of SECRET_FIELDS) {
+    const value = secretForm[field.key].trim()
+    payload[field.key] = value ? value : null
+  }
   return payload
 }
 
-function onFieldChange(key: keyof ParserEngineConfig, value: unknown): void {
+/** 密钥输入框的占位文案 —— 展示当前掩码，明确「留空 = 不修改」 */
+function secretPlaceholder(key: ParserSecretKey): string {
+  const masked = maskedSecrets[key]
+  return masked ? `已配置（${masked}）· 留空不修改` : '未配置'
+}
+
+function onFieldChange(key: ParserStringKey, value: unknown): void {
   form[key] = typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value)
+}
+
+function onBoolChange(key: ParserBoolKey, value: boolean | null): void {
+  boolForm[key] = value
+}
+
+function onSecretChange(key: ParserSecretKey, value: unknown): void {
+  secretForm[key] = typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value)
 }
 
 async function reload(): Promise<void> {
@@ -425,6 +633,10 @@ onMounted(() => {
 
 .parser-field {
   min-width: 260px;
+}
+
+.parser-switch {
+  gap: var(--app-space-2);
 }
 
 .parser-msg {

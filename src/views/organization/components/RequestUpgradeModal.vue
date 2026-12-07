@@ -53,7 +53,7 @@
 
 <script setup lang="ts">
 /**
- * 申请升级角色 —— `POST /v13/org/request-upgrade`
+ * 申请升级角色 —— `POST /v1/organizations/request-upgrade`
  * ---------------------------------------------------------------
  * ⚠️ 申请和「加入组织」**共用一张表**（`requestType = upgrade`），由组织 admin
  *    在「加入申请」页签里审批。

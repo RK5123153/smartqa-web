@@ -364,7 +364,7 @@
             </t-button>
           </div>
           <p class="form-tip">
-            候选来自 <code>POST /v13/org/tenant-search</code>；选中后自动带出代表用户和空间 ID。
+            候选来自 <code>POST /v1/organizations/tenant-search</code>；选中后自动带出代表用户和空间 ID。
           </p>
         </div>
 

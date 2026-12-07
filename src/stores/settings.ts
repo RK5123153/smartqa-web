@@ -12,7 +12,7 @@ import { ref, watch } from 'vue'
 export const SETTINGS_STORAGE_KEY = 'smartqa.settings'
 
 export interface SettingsState {
-  /** 当前模型 code（对应 `/v13/models` 的 `code`） */
+  /** 当前模型 code（对应 `/v1/models` 的 `code`） */
   currentModelCode: string
   /** 联网搜索开关 */
   webSearchEnabled: boolean

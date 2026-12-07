@@ -5,7 +5,7 @@
         <div>
           <h2>语音音色</h2>
           <p class="section-description">
-            来自 <code>GET /api/v11/ai/voices</code> 的实时清单，只读。
+            来自 <code>GET /v1/audios/voices</code> 的实时清单，只读。
           </p>
         </div>
         <t-button variant="outline" size="small" :loading="loading" @click="reload">
@@ -21,7 +21,7 @@
           <label>朗读方式</label>
           <p class="desc">
             朗读默认走浏览器内置 TTS（<code>speechSynthesis</code>），音色由浏览器提供；
-            后端的语音合成接口 <code>POST /api/v2/ai/speech</code> 当前未启用（返回 501），
+            后端的语音合成接口 <code>POST /v1/speeches</code> 当前未启用（返回 501），
             试听时会自动回退到浏览器 TTS。
           </p>
         </div>
@@ -93,9 +93,9 @@
 
 <script setup lang="ts">
 /**
- * 音色清单 —— `GET /api/v11/ai/voices`（**裸数组**，无信封）
+ * 音色清单 —— `GET /v1/audios/voices`（**裸数组**，无信封）
  * ---------------------------------------------------------------
- * 后端 TTS 未启用时 `POST /api/v2/ai/speech` 返回 501，
+ * 后端 TTS 未启用时 `POST /v1/speeches` 返回 501，
  * 这时退回浏览器内置 `speechSynthesis` 朗读，并提示用户。
  */
 import { onMounted, ref } from 'vue'

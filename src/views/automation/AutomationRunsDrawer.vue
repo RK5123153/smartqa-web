@@ -71,6 +71,15 @@
               </t-tag>
               <span class="run-card__time">{{ formatTime(run.scheduledAt || run.createTime) }}</span>
               <t-button
+                v-if="canApprove(run)"
+                theme="primary"
+                size="small"
+                :loading="approvingId === run.id"
+                @click="handleApprove(run)"
+              >
+                放行
+              </t-button>
+              <t-button
                 v-if="cancellable(run)"
                 variant="text"
                 theme="danger"
@@ -119,17 +128,22 @@
 /**
  * 自动化运行历史抽屉
  * ---------------------------------------------------------------
- * 端点：`POST /v13/automation/runs/list`（页码分页，按时间倒序）、
- *      `POST /v13/automation/run/cancel`
+ * 端点：`POST /v1/automations/runs/list`（页码分页，按时间倒序）、
+ *      `POST /v1/automations/run/cancel`、
+ *      `POST /v1/automations/grant/create`（放行等审批的运行）
  *
  * ⚠️ 取消的语义：**排队中 / 等审批的直接置为 cancelled；运行中的只打取消标记**
  *    （`cancelRequested=true`），等它自己收尾 —— 所以返回的 `status` 可能还是
  *    `running` / `succeeded`，这不是失败。
+ *
+ * 🔴 **等审批的状态值是 `awaiting_approval`**（后端 `AutomationRunVO` 的 8 值枚举）。
+ *    「放行」= 用 `pendingPromptId` 调 `grant/create` ——
+ *    **没有独立的 approve 端点**，而且 `confirm` 档的每一次运行都要单独放行。
  */
 import { ref, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import EmptyState from '@/components/EmptyState.vue'
-import { cancelAutomationRun, listAutomationRuns } from '@/api/automation'
+import { cancelAutomationRun, createAutomationGrant, listAutomationRuns } from '@/api/automation'
 import type { Automation, AutomationRun } from '@/types/automation'
 
 const PAGE_SIZE = 10
@@ -150,6 +164,7 @@ const total = ref(0)
 const currentPage = ref(1)
 const pageSize = PAGE_SIZE
 const cancellingId = ref<string | null>(null)
+const approvingId = ref<string | null>(null)
 
 /** ISO-8601 → 本地时间 */
 function formatTime(value: string | null | undefined): string {
@@ -172,8 +187,12 @@ function statusLabel(status: string | null): string {
       return '失败'
     case 'cancelled':
       return '已取消'
-    case 'pending_approval':
+    case 'skipped':
+      return '已跳过'
+    case 'awaiting_approval':
       return '等审批'
+    case 'needs_attention':
+      return '需处理'
     default:
       return status || '未知'
   }
@@ -185,8 +204,10 @@ function statusTheme(status: string | null): 'success' | 'danger' | 'warning' | 
     case 'succeeded':
       return 'success'
     case 'failed':
+    case 'needs_attention':
       return 'danger'
     case 'cancelled':
+    case 'awaiting_approval':
       return 'warning'
     case 'running':
     case 'queued':
@@ -199,7 +220,37 @@ function statusTheme(status: string | null): 'success' | 'danger' | 'warning' | 
 /** 只有还没跑完的才给「取消」 */
 function cancellable(run: AutomationRun): boolean {
   if (run.cancelRequested) return false
-  return run.status === 'queued' || run.status === 'running' || run.status === 'pending_approval'
+  return (
+    run.status === 'queued' ||
+    run.status === 'running' ||
+    run.status === 'awaiting_approval'
+  )
+}
+
+/** 等审批且拿到 promptId 的才能放行（promptId 是 `grant/create` 的必填项） */
+function canApprove(run: AutomationRun): boolean {
+  return run.status === 'awaiting_approval' && !!run.pendingPromptId
+}
+
+/**
+ * 放行一次等审批的运行 —— `POST /v1/automations/grant/create`。
+ *
+ * ⚠️ **没有独立的「审批」端点** —— 放行就是建一条带 `promptId` 的授权，
+ *    后端会顺带把这条运行推上队列。
+ */
+async function handleApprove(run: AutomationRun): Promise<void> {
+  const target = props.automation
+  if (!target || !run.pendingPromptId || approvingId.value) return
+  approvingId.value = run.id
+  try {
+    await createAutomationGrant({ id: target.id, promptId: run.pendingPromptId })
+    MessagePlugin.success('已放行，运行已重新入队')
+    await loadRuns()
+  } catch (e) {
+    MessagePlugin.error(e instanceof Error ? e.message : '放行失败')
+  } finally {
+    approvingId.value = null
+  }
 }
 
 /** 拉运行历史 */

@@ -70,6 +70,14 @@
         message="后端目前没有任何代码写入 lastUsedAt（智能体实际运行在 chat 服务，catalog 收不到「用过」信号），所以这个列表会一直是空的。等 chat 侧接上写入才有数据。"
       />
 
+      <!-- 归属过滤的口径说明 -->
+      <t-alert
+        v-else-if="scopeNote"
+        class="scope-note"
+        theme="info"
+        :message="scopeNote"
+      />
+
       <!-- 主体 -->
       <div class="agent-list-main">
         <!-- 搜索无结果 -->
@@ -128,16 +136,21 @@
             @keydown.space.self.prevent="openEdit(agent)"
           >
             <!-- 收藏星标 -->
-            <button
-              type="button"
-              class="agent-favorite-star"
-              :class="{ 'is-favorited': isFavorite(agent.id) }"
-              :aria-label="isFavorite(agent.id) ? '取消收藏' : '收藏'"
-              :aria-pressed="isFavorite(agent.id)"
-              @click.stop="handleToggleFavorite(agent)"
+            <t-tooltip
+              :content="isFavorite(agent.id) ? '取消收藏' : '收藏（只能收藏自己的和内置的智能体）'"
+              placement="top"
             >
-              <t-icon :name="isFavorite(agent.id) ? 'star-filled' : 'star'" size="14px" />
-            </button>
+              <button
+                type="button"
+                class="agent-favorite-star"
+                :class="{ 'is-favorited': isFavorite(agent.id) }"
+                :aria-label="isFavorite(agent.id) ? '取消收藏' : '收藏'"
+                :aria-pressed="isFavorite(agent.id)"
+                @click.stop="handleToggleFavorite(agent)"
+              >
+                <t-icon :name="isFavorite(agent.id) ? 'star-filled' : 'star'" size="14px" />
+              </button>
+            </t-tooltip>
 
             <!-- 卡片头部 -->
             <div class="card-header">
@@ -321,7 +334,7 @@
     >
       <t-loading :loading="suggestedLoading" size="small">
         <p class="suggested-tip">
-          来自 <code>POST /v13/agent/suggested-questions</code>：智能体自己配的开场问题
+          来自 <code>POST /v1/agents/suggested-questions</code>：智能体自己配的开场问题
           （后端够不着知识库，做不了「按知识库内容自动生成」）。
         </p>
         <p v-if="suggestedError" class="suggested-error">{{ suggestedError }}</p>
@@ -345,16 +358,19 @@
  * ---------------------------------------------------------------
  * 版式对齐 `views/knowledge/KnowledgeBaseList.vue`（同一套 `resource-card.less` mixin）。
  *
- * 用到的后端端点（`/v13/agent/**` 全部 13 条）：
+ * 用到的后端端点（`/v1/agents/**` 全部 13 条）：
  *   list / detail / create / update / delete / copy / toggle
  *   favorite/list / favorite/toggle / suggested-questions
  *   GET placeholders / type-presets / tools（编辑器弹窗里用）
  *
- * ⚠️ **三个必须记住的口径**：
+ * ⚠️ **四个必须记住的口径**：
  *   1. `disabledByMe` 是「对本人停用」，**≠ 全局 `enabled`** —— 卡片上的开关改的是前者。
  *   2. `lastUsedAt` 后端没有任何代码写入 → 「最近使用」tab 恒为空，**这里不造假数据**，
  *      只在界面上给一句说明。
  *   3. 内置智能体（`isBuiltin`）不可改（20033）、不可删（20032）—— 菜单项置灰。
+ *   4. 🔴 **列表按归属过滤**：后端只返回「我创建的」+「内置的」，别人的智能体看不到。
+ *      所以「全部」这个 tab 名不副实（这里改名成「我的与内置」），收藏也只对
+ *      「我的 + 内置」有意义。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
@@ -391,7 +407,7 @@ const current = ref(1)
 const pageSize = ref(12)
 const total = ref(0)
 
-/** 我收藏的智能体 ID（`POST /v13/agent/favorite/list`） */
+/** 我收藏的智能体 ID（`POST /v1/agents/favorite/list`） */
 const favoriteIds = ref<number[]>([])
 
 /** 展开的更多菜单 */
@@ -414,13 +430,32 @@ const suggestedError = ref('')
 const suggestedList = ref<SuggestedQuestion[]>([])
 const suggestedAgent = ref<AgentVO | null>(null)
 
-/** 4 个范围 tab —— 全部 / 我创建的 / 收藏 / 最近使用 */
+/** 4 个范围 tab —— 我的与内置 / 我创建的 / 收藏 / 最近使用 */
 const scopeTabs: Array<{ value: AgentScope; label: string }> = [
-  { value: 'all', label: '全部' },
+  { value: 'all', label: '我的与内置' },
   { value: 'mine', label: '我创建的' },
   { value: 'favorites', label: '收藏' },
   { value: 'recents', label: '最近使用' },
 ]
+
+/**
+ * 归属过滤的说明文案（后端只返回「我创建的」+「内置的」）。
+ *
+ * ⚠️ `scope=mine` 后端会**把内置的也排除掉**（`creator_user_id = 我`），
+ *    所以两个 tab 的口径不一样，得分别说清楚。
+ */
+const scopeNote = computed(() => {
+  if (scope.value === 'all') {
+    return '智能体按归属过滤：这里只显示「你创建的」和「内置的」，别人的智能体不会出现在列表里。'
+  }
+  if (scope.value === 'mine') {
+    return '「我创建的」只包含你自己新建的智能体，不含内置智能体（内置在「我的与内置」里）。'
+  }
+  if (scope.value === 'favorites') {
+    return '收藏只能针对「你自己的」和「内置的」智能体 —— 别人的智能体既看不到也收藏不了。'
+  }
+  return ''
+})
 
 /* ==================================================================
  * 展示文案
@@ -472,6 +507,38 @@ function skillText(agent: AgentVO): string {
 
 function isFavorite(id: number): boolean {
   return favoriteIds.value.includes(id)
+}
+
+/* ==================================================================
+ * 错误文案
+ * ------------------------------------------------------------------
+ * ⚠️ **`20029` 同时表示「不存在」和「不是你的」**（后端刻意不区分，
+ *    免得泄露「这个 ID 确实存在」）。所以前端**不要**把后端原文
+ *    「智能体不存在」直接甩给用户 —— 换成中性表述。
+ * ================================================================== */
+
+const AGENT_ERROR_TEXT: Record<string, string> = {
+  /** 不存在 / 不是你的（后端统一用这一个码） */
+  '20029': '该智能体已不存在或已被移除',
+  /** 越权：不是你自己创建的 */
+  '20097': '只能操作自己创建的智能体',
+  /** 内置智能体不可删 */
+  '20032': '内置智能体不允许删除',
+  /** 内置智能体不可改 */
+  '20033': '内置智能体不允许修改',
+}
+
+/** 取后端业务错误码 */
+function errorCodeOf(err: unknown): string | null {
+  const code = (err as { errorCode?: string | null } | null)?.errorCode ?? null
+  return typeof code === 'string' ? code : null
+}
+
+/** 错误 → 用户可读文案 */
+function describeAgentError(err: unknown, fallback: string): string {
+  const code = errorCodeOf(err)
+  if (code && AGENT_ERROR_TEXT[code]) return AGENT_ERROR_TEXT[code]
+  return err instanceof Error && err.message ? err.message : fallback
 }
 
 /* ==================================================================
@@ -589,7 +656,7 @@ async function handleCopy(agent: AgentVO): Promise<void> {
     MessagePlugin.success(`已复制为「${detail.name}」`)
     reload()
   } catch (err) {
-    MessagePlugin.error(err instanceof Error ? err.message : '复制失败')
+    MessagePlugin.error(describeAgentError(err, '复制失败'))
   }
 }
 
@@ -604,7 +671,7 @@ async function handleToggleEnabled(agent: AgentVO): Promise<void> {
     list.value = list.value.map((item) => (item.id === agent.id ? { ...item, ...updated } : item))
     MessagePlugin.success(disabled ? `已对本人停用「${agent.name}」` : `已重新启用「${agent.name}」`)
   } catch (err) {
-    MessagePlugin.error(err instanceof Error ? err.message : '操作失败')
+    MessagePlugin.error(describeAgentError(err, '操作失败'))
   }
 }
 
@@ -622,7 +689,14 @@ async function handleToggleFavorite(agent: AgentVO): Promise<void> {
     // 收藏 tab 下取消收藏 → 该卡片应该消失，重新拉一次
     if (scope.value === 'favorites' && !state) void loadList()
   } catch (err) {
-    MessagePlugin.error(err instanceof Error ? err.message : '收藏失败')
+    // ⚠️ `20029` = 这条收藏对应的智能体已经看不到了（多半是别人的智能体）。
+    //    语义上等于「已经取消了」，静默清掉本地记录即可 —— 弹错误会让用户莫名其妙。
+    if (errorCodeOf(err) === '20029') {
+      favoriteIds.value = favoriteIds.value.filter((id) => id !== agent.id)
+      if (scope.value === 'favorites') void loadList()
+      return
+    }
+    MessagePlugin.error(describeAgentError(err, '收藏失败'))
   }
 }
 
@@ -648,7 +722,7 @@ async function handleDeleteConfirm(): Promise<void> {
     reload()
   } catch (err) {
     // 后端的中文 message 直接展示（内置智能体 → 20032）
-    MessagePlugin.error(err instanceof Error ? err.message : '删除失败')
+    MessagePlugin.error(describeAgentError(err, '删除失败'))
   } finally {
     deleting.value = false
   }

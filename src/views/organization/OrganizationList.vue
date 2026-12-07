@@ -357,7 +357,7 @@
  * 版式对齐 `views/knowledge/KnowledgeBaseList.vue`（`.resource-list-content()` +
  * 页头标题行 + 工具条 + 卡片网格），卡片复用 `resource-card.less` 的 mixin。
  *
- * 覆盖的端点（`/v13/org/**` 全部 21 个）：
+ * 覆盖的端点（`/v1/organizations/**` 全部 21 个）：
  *   list / detail / create / update / delete / invite-code / preview / search /
  *   member(list|invite|update-role|delete) / join / join-by-id / leave /
  *   join-request(list|review) / request-upgrade / agent-share(list|create|delete) /

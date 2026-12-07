@@ -5,10 +5,10 @@
         <div>
           <h2>Ollama</h2>
           <p class="section-description">
-            本地模型运行时。状态来自 <code>GET /api/v13/engine/ollama/status</code>，
-            模型清单来自 <code>POST /api/v13/engine/ollama/model/list</code>。
+            本地模型运行时。状态来自 <code>GET /v1/engines/ollama/status</code>，
+            模型清单来自 <code>POST /v1/engines/ollama/model/list</code>。
             <strong>下载是异步的</strong>：触发后要轮询
-            <code>GET /api/v13/engine/ollama/download/progress</code> 才能看到进度。
+            <code>GET /v1/engines/ollama/download/progress</code> 才能看到进度。
           </p>
         </div>
         <t-button variant="outline" size="small" :loading="loading" @click="reload">
@@ -58,7 +58,7 @@
           <div class="setting-info">
             <span class="setting-label">已装模型（{{ models.length }}）</span>
             <p class="setting-desc">
-              <code>POST /api/v13/engine/ollama/model/list</code> 的实时清单，只读。
+              <code>POST /v1/engines/ollama/model/list</code> 的实时清单，只读。
             </p>
           </div>
           <div class="setting-control">
@@ -97,7 +97,7 @@
           <div class="setting-info">
             <span class="setting-label">检查模型是否已装</span>
             <p class="setting-desc">
-              <code>POST /api/v13/engine/ollama/model/check</code>，一次可以查多个，
+              <code>POST /v1/engines/ollama/model/check</code>，一次可以查多个，
               用逗号或空格分隔。结果原样展示。
             </p>
           </div>
@@ -147,7 +147,7 @@
           <div class="setting-info">
             <span class="setting-label">下载模型</span>
             <p class="setting-desc">
-              <code>POST /api/v13/engine/ollama/model/download</code> 只负责受理，
+              <code>POST /v1/engines/ollama/model/download</code> 只负责受理，
               真实进度靠轮询。有任务在跑时本分区会自动轮询，全部结束后自动停。
             </p>
           </div>
@@ -238,15 +238,15 @@
 
 <script setup lang="ts">
 /**
- * Ollama 分区 —— `/v13/engine/ollama/**`
+ * Ollama 分区 —— `/v1/engines/ollama/**`
  * ---------------------------------------------------------------
  * 端点：
- *   GET  /v13/engine/ollama/status              服务状态（连不上也 200）
- *   POST /v13/engine/ollama/model/list           已装模型
- *   POST /v13/engine/ollama/model/check          批量查模型在不在
- *   POST /v13/engine/ollama/model/download       触发下载（异步）
- *   GET  /v13/engine/ollama/download/progress    查一次进度（任务不存在 → data:null）
- *   POST /v13/engine/ollama/download/task/list   全部任务
+ *   GET  /v1/engines/ollama/status              服务状态（连不上也 200）
+ *   POST /v1/engines/ollama/model/list           已装模型
+ *   POST /v1/engines/ollama/model/check          批量查模型在不在
+ *   POST /v1/engines/ollama/model/download       触发下载（异步）
+ *   GET  /v1/engines/ollama/download/progress    查一次进度（任务不存在 → data:null）
+ *   POST /v1/engines/ollama/download/task/list   全部任务
  *
  * ⚠️ 下载是异步的：`model/download` 只返回「已受理」的任务，
  *    进度必须轮询。有活跃任务时才轮询，全部结束后自动停，组件卸载时也会停。

@@ -5,7 +5,7 @@
         <div>
           <h2>模型清单</h2>
           <p class="section-description">
-            来自 <code>GET /api/v13/models</code> 的实时清单，只读。后端未提供模型增删改接口。
+            来自 <code>GET /v1/models</code> 的实时清单，只读。后端未提供模型增删改接口。
           </p>
         </div>
         <t-button variant="outline" size="small" :loading="loading" @click="reload">
@@ -54,7 +54,7 @@
 
 <script setup lang="ts">
 /**
- * 模型清单 —— `GET /api/v13/models`
+ * 模型清单 —— `GET /v1/models`
  * ---------------------------------------------------------------
  * 走 models store（5 分钟 TTL 缓存 + 错误态），「刷新」按钮强制重新拉取。
  */

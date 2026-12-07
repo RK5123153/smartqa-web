@@ -5,7 +5,7 @@
         <div>
           <h2>成员管理</h2>
           <p class="section-description">
-            来自 <code>POST /api/v13/member/list</code>（页码分页）。
+            来自 <code>POST /v1/members/list</code>（页码分页）。
             <strong>角色只有 admin / editor / viewer 三档</strong>，且不能移除或降级最后一个
             <code>admin</code>（后端 <code>20067</code>）。
           </p>
@@ -180,7 +180,7 @@
 
 <script setup lang="ts">
 /**
- * 成员管理 —— `POST /v13/member/{list,invite,update-role,delete,leave}`
+ * 成员管理 —— `POST /v1/members/{list,invite,update-role,delete,leave}`
  * ---------------------------------------------------------------
  * ⚠️ **角色只有 admin / editor / viewer 三档**（`owner` / `contributor` 已作废），
  *    传别的值会被 `20068` 挡回来。

@@ -5,7 +5,7 @@
         <div>
           <h2>沙箱</h2>
           <p class="section-description">
-            配置清单来自 <code>POST /api/v13/engine/sandbox/config/list</code>。
+            配置清单来自 <code>POST /v1/engines/sandbox/config/list</code>。
             <strong>当前没有沙箱运行时</strong>：探活恒返回 <code>ok=false</code>、模板清单恒空、
             库存恒 <code>unverifiable=true</code> —— 这些都是后端如实给出的结果，原样展示。
           </p>
@@ -190,16 +190,16 @@
 
 <script setup lang="ts">
 /**
- * 沙箱分区 —— `/v13/engine/sandbox/**`
+ * 沙箱分区 —— `/v1/engines/sandbox/**`
  * ---------------------------------------------------------------
  * 端点：
- *   POST /v13/engine/sandbox/config/list      配置清单（`{ sandboxConfigs: [] }`）
- *   POST /v13/engine/sandbox/config/create    新建
- *   POST /v13/engine/sandbox/config/update    修改（只写 name / description / config）
- *   POST /v13/engine/sandbox/config/delete    删除
- *   GET  /v13/engine/sandbox/config/inventory 库存（当前恒 unverifiable=true）
- *   POST /v13/engine/sandbox/check            探活（当前恒 ok=false）
- *   POST /v13/engine/sandbox/template/query   模板查询（当前恒空清单）
+ *   POST /v1/engines/sandbox/config/list      配置清单（`{ sandboxConfigs: [] }`）
+ *   POST /v1/engines/sandbox/config/create    新建
+ *   POST /v1/engines/sandbox/config/update    修改（只写 name / description / config）
+ *   POST /v1/engines/sandbox/config/delete    删除
+ *   GET  /v1/engines/sandbox/config/inventory 库存（当前恒 unverifiable=true）
+ *   POST /v1/engines/sandbox/check            探活（当前恒 ok=false）
+ *   POST /v1/engines/sandbox/template/query   模板查询（当前恒空清单）
  *
  * ⚠️ 关键口径：
  *   - smartqa 现在**没有**沙箱运行时，所以探活 / 模板 / 库存都是「如实说没有」，

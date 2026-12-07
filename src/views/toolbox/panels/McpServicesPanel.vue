@@ -5,7 +5,7 @@
       <div class="panel-head__text">
         <h3>MCP 服务</h3>
         <p>
-          来自 <code>POST /v13/toolbox/mcp-service/list</code>。
+          来自 <code>POST /v1/mcp-services/list</code>。
           凭据只回「已配置 / 未配置」，明文永不回下发。
         </p>
       </div>
@@ -330,7 +330,7 @@
 /**
  * MCP 服务面板
  * ---------------------------------------------------------------
- * 覆盖 `/v13/toolbox/mcp-service/**` 全部 9 个端点：
+ * 覆盖 `/v1/mcp-services/**` 全部 9 个端点：
  * list / detail / create / update / delete / test / tool/list /
  * credential/update / credential/delete。
  *

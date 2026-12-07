@@ -40,7 +40,7 @@
         <p class="form-tip">
           {{
             agentOptions.length
-              ? '来自智能体清单（只读借调 POST /v13/agent/list）。'
+              ? '来自智能体清单（只读借调 POST /v1/agents/list）。'
               : '当前没有拉到智能体清单 —— 手动填智能体 ID 即可（后端不校验它存不存在，只在组织内查重）。'
           }}
         </p>
@@ -90,7 +90,7 @@
 
 <script setup lang="ts">
 /**
- * 共享智能体到组织 —— `POST /v13/org/agent-share/create`
+ * 共享智能体到组织 —— `POST /v1/organizations/agent-share/create`
  * ---------------------------------------------------------------
  * ⚠️ **只有组织 admin 能共享**（非 admin 报 20069）；重复共享报 20038。
  * ⚠️ `id` 传的是**智能体 ID**（数字），不是共享记录 ID。
@@ -98,7 +98,7 @@
  * ⚠️ 后端**不校验智能体存不存在**（智能体住在 catalog 服务里，memory 不跨模块 import），
  *    只在组织内查重 —— 所以这里允许手填 ID。
  *
- * 智能体候选是**只读借调** `POST /v13/agent/list`（智能体本体归 fe-agents），
+ * 智能体候选是**只读借调** `POST /v1/agents/list`（智能体本体归 fe-agents），
  * 拉不到就退回手填，**不伪造假数据**。
  */
 import { ref, watch } from 'vue'

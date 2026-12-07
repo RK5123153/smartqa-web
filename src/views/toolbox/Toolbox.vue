@@ -65,12 +65,13 @@
  *
  * | tab | 角标来源 | 端点 |
  * |---|---|---|
- * | 技能 | 技能目录条数 | `POST /v13/toolbox/skill/catalog/list` |
- * | MCP 服务 | MCP 服务条数 | `POST /v13/toolbox/mcp-service/list` |
- * | 工具与模型 | 浏览器是否连上 | `GET /v13/toolbox/browser/status` |
+ * | 技能 | 技能目录条数 | `POST /v1/skills/catalog/list` |
+ * | MCP 服务 | MCP 服务条数 | `POST /v1/mcp-services/list` |
+ * | 工具与模型 | 浏览器是否连上 | `GET /v1/browsers/status` |
  *
- * ⚠️ **边界**：本页面只覆盖 `/v13/toolbox/**` 与 `/v13/models/**` 的写接口。
- * `/v13/engine/**`（Ollama / 向量库 / 解析引擎 / 存储后端 / 沙箱 / 联网搜索）
+ * ⚠️ **边界**：本页面只覆盖 `/v1/skills/**`、`/v1/mcp-services/**`、`/v1/tools/**`、
+ * `/v1/browsers/status` 与 `/v1/models/**` 的写接口。
+ * `/v1/engines/**`（Ollama / 向量库 / 解析引擎 / 存储后端 / 沙箱 / 联网搜索）
  * 归设置中心的引擎分区，不在这里。
  *
  * ⚠️ 面板自己有各自的数据加载；这里只负责**角标**，

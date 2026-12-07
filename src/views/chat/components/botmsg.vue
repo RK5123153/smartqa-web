@@ -197,8 +197,8 @@ const answerFullyRendered = computed(
  * 是否展示「知识库检索」面板。
  *
  * ⚠️ **只看 knowledge.length，不看 streaming**：
- * 流式期间无法预知这一轮是不是 RAG 轮（`/customer-service/chat` 才发 knowledge 事件，
- * `/chat/completion` 不发），若把 streaming 也算进来，普通聊天轮结束后会渲染出
+ * 流式期间无法预知这一轮是不是 RAG 轮（`/v1/customer-services/chat` 才发 knowledge 事件，
+ * `/v1/chat/completions` 不发），若把 streaming 也算进来，普通聊天轮结束后会渲染出
  * 「已检索到 0 个知识库片段」这种自相矛盾的面板。
  * 只认「确实检索到了片段」这一事实。
  */

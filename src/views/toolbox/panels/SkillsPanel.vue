@@ -5,8 +5,8 @@
       <div class="panel-head__text">
         <h3>技能</h3>
         <p>
-          来自 <code>POST /v13/toolbox/skill/catalog/list</code> 与
-          <code>POST /v13/toolbox/skill/list</code>。
+          来自 <code>POST /v1/skills/catalog/list</code> 与
+          <code>POST /v1/skills/list</code>。
         </p>
       </div>
       <div class="panel-head__actions">
@@ -39,7 +39,7 @@
         compact
         icon="app"
         title="清单里没有技能"
-        description="POST /v13/toolbox/skill/list 没有返回任何技能。"
+        description="POST /v1/skills/list 没有返回任何技能。"
       />
       <div v-else class="chip-list">
         <div v-for="skill in installedSkills" :key="skill.name" class="chip">
@@ -189,7 +189,7 @@
             compact
             icon="folder"
             title="包里没有文件"
-            description="POST /v13/toolbox/skill/file/list 返回空。"
+            description="POST /v1/skills/file/list 返回空。"
           />
           <button
             v-for="file in files"
@@ -257,7 +257,7 @@
 /**
  * 技能面板
  * ---------------------------------------------------------------
- * 覆盖 `/v13/toolbox/skill/**` 全部 7 个端点：
+ * 覆盖 `/v1/skills/**` 全部 7 个端点：
  * list / catalog/list / catalog/register / catalog/install /
  * catalog/delete / file/list / GET file/content。
  *

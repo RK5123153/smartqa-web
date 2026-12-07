@@ -116,8 +116,8 @@
 /**
  * 自动化授权管理抽屉
  * ---------------------------------------------------------------
- * 端点：`POST /v13/automation/grant/list`、`POST /v13/automation/grant/create`、
- *      `POST /v13/automation/grant/delete`
+ * 端点：`POST /v1/automations/grant/list`、`POST /v1/automations/grant/create`、
+ *      `POST /v1/automations/grant/delete`
  *
  * ⚠️ 新增授权会**同时把等审批的运行推上队列**。
  * ⚠️ 撤销是**软删**；记录不存在返回 `20059`。

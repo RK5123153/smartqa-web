@@ -5,7 +5,7 @@
         <div>
           <h2>模型角色</h2>
           <p class="section-description">
-            来自 <code>GET /api/v3/ai/roles</code> 的实时清单，只读。
+            来自 <code>GET /v1/prompts/roles</code> 的实时清单，只读。
             说明后端在组装 prompt 时各角色（system / user / assistant / tool）的职责边界。
           </p>
         </div>
@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 /**
- * 模型角色说明 —— `GET /api/v3/ai/roles`（**裸数组**，无信封）
+ * 模型角色说明 —— `GET /v1/prompts/roles`（**裸数组**，无信封）
  */
 import { onMounted, ref } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'

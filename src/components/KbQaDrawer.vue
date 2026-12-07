@@ -79,8 +79,8 @@
  * ---------------------------------------------------------------
  * 知识库详情页的「直接对这个库提问」入口。
  *
- * ⚠️ **走的是知识库专用的 RAG 接口**：`POST /api/customer-service/chat`，
- *    body 传 `{ question, kbId }`。这和对话页的 `/chat/completion` **不是同一个接口**：
+ * ⚠️ **走的是知识库专用的 RAG 接口**：`POST /v1/customer-services/chat`，
+ *    body 传 `{ question, kbId }`。这和对话页的 `/v1/chat/completions` **不是同一个接口**：
  *    前者是「无会话历史的一次性 RAG 问答」（SSE），后者是完整的对话流。
  *
  * SSE 帧格式与对话流一致（`message` / `thinking` / `source` / `knowledge` / `error`），
@@ -151,7 +151,7 @@ function ask(): void {
 
   handle = openChatStream(
     {
-      url: '/customer-service/chat',
+      url: '/v1/customer-services/chat',
       method: 'POST',
       body: { question: text, kbId: props.kbId },
     },

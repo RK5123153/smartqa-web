@@ -5,7 +5,7 @@
         <div>
           <h2>我的记忆</h2>
           <p class="section-description">
-            来自 <code>GET /api/v13/settings/memory</code>。
+            来自 <code>GET /v1/settings/memory</code>。
             <strong>本期只有配置，没有记忆条目的增删改查</strong>——
             <code>itemCount</code> 后端恒为 0。
           </p>
@@ -28,7 +28,7 @@
           <div class="setting-info">
             <label>启用记忆</label>
             <p class="desc">
-              你的个人开关，走 <code>POST /v13/settings/memory/enabled</code>
+              你的个人开关，走 <code>POST /v1/settings/memory/enabled</code>
               （增量合并，不会动其他配置）。
             </p>
           </div>
@@ -150,35 +150,23 @@
 /**
  * 我的记忆 —— 配置部分（**条目 CRUD 本期不做**）
  * ---------------------------------------------------------------
- * 端点：`GET /v13/settings/memory`（读运行态 6 字段）、
- *      `POST /v13/settings/memory/update`（保存配置）、
- *      `POST /v13/settings/memory/enabled`（总开关）。
+ * 端点：`GET /v1/settings/memory`（读运行态 6 字段）、
+ *      `POST /v1/settings/memory/update`（保存配置）、
+ *      `POST /v1/settings/memory/enabled`（总开关）。
  *
- * 🔴 **两个写接口语义不一样，别混**：
- *   - `/memory/enabled` 是**增量合并**（先读现有配置再改 enabled）—— 开关走这个，安全；
- *   - `/memory/update` 是**整体覆盖**（后端直接 new Map 再 put 全部字段）——
- *     **没传的字段会被写成 null**。所以保存前必须先用 `getMemoryRawConfig()`
- *     把「读不到的高级字段」读出来，再原样回传，否则会静默丢配置。
+ * ✅ **两个写接口都是增量合并**（后端先读现有配置再逐字段覆盖，
+ *    只改请求里显式出现的字段）—— 所以这里**不需要**再把「读不到的高级字段」
+ *    读出来原样回传，那套变通已经撤掉了。
  *
- * ⚠️ `GET /v13/settings/memory` 只回 6 个运行态字段（workspaceEnabled / userEnabled /
+ * ⚠️ `GET /v1/settings/memory` 只回 6 个运行态字段（workspaceEnabled / userEnabled /
  *    effective / writeMode / itemCount / maxItems）—— 抽取模型、延迟、阈值这些
  *    高级字段**没有读接口**，所以这里不暴露它们的编辑入口（否则用户会以为自己在改一个
  *    实际上读不回来的值）。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
-import {
-  getMemoryRawConfig,
-  getMemorySettings,
-  setMemoryEnabled,
-  updateMemorySettings,
-} from '@/api/systemSettings'
-import {
-  MEMORY_WRITE_MODES,
-  type MemoryRawConfig,
-  type MemorySettings,
-  type MemoryWriteMode,
-} from '@/types/systemSettings'
+import { getMemorySettings, setMemoryEnabled, updateMemorySettings } from '@/api/systemSettings'
+import { MEMORY_WRITE_MODES, type MemorySettings, type MemoryWriteMode } from '@/types/systemSettings'
 
 /** 后端没数据时的占位（只在请求失败前短暂存在，不会当假数据展示） */
 const settings = ref<MemorySettings>({
@@ -189,9 +177,6 @@ const settings = ref<MemorySettings>({
   itemCount: 0,
   maxItems: 100,
 })
-
-/** 保存时必须原样回传的高级字段（整体覆盖语义，丢了就找不回） */
-const rawConfig = ref<MemoryRawConfig>({})
 
 const loading = ref(false)
 const saving = ref(false)
@@ -220,10 +205,7 @@ async function reload(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    // 并行拉运行态 + 原始配置：后者用来在保存时保住高级字段
-    const [runtime, raw] = await Promise.all([getMemorySettings(), getMemoryRawConfig()])
-    rawConfig.value = raw
-    applyToForm(runtime)
+    applyToForm(await getMemorySettings())
   } catch (err) {
     error.value = err instanceof Error ? err.message : '记忆设置加载失败'
   } finally {
@@ -251,20 +233,16 @@ async function onToggle(value: unknown): Promise<void> {
   }
 }
 
-/** 保存配置 —— 必须带上原始高级字段，否则整体覆盖会把它们抹成 null */
+/** 保存配置 —— 后端按「请求里显式出现的字段」增量合并，没传的保持原值 */
 async function save(): Promise<void> {
   saving.value = true
   error.value = ''
   try {
     const next = await updateMemorySettings({
-      // 先铺原始配置，再覆盖用户能改的三个字段
-      ...rawConfig.value,
       enabled: settings.value.userEnabled,
       writeMode: form.writeMode,
       maxItems: form.maxItems ?? null,
     })
-    // 保存后重新读一次原始配置，保证下次保存的基线是最新的
-    rawConfig.value = await getMemoryRawConfig()
     applyToForm(next)
     MessagePlugin.success('记忆配置已保存')
   } catch (err) {

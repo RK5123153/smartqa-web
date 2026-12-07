@@ -5,9 +5,13 @@
         <div>
           <h2>平台 API 密钥</h2>
           <p class="section-description">
-            来自 <code>POST /api/v13/apikey/list</code>。
+            来自 <code>POST /v1/api-keys/list</code>。
             <strong>列表里的密钥永远是掩码</strong>（前 4 + 后 4）；服务端只存哈希，
             明文只在签发那一次返回——<strong>没存下来就永远拿不回来了</strong>。
+            <br />
+            <strong>只有空间管理员能查看和签发</strong>；不是管理员时后端会返回
+            <strong>空列表</strong>（HTTP 200，前端无法区分「没有」和「没权限」），
+            所以这里会是空的。
           </p>
         </div>
         <div class="apikey-header-actions">
@@ -42,7 +46,7 @@
           compact
           icon="secured"
           :title="`没有${scopeType === 'platform' ? '平台级' : '空间级'}密钥`"
-          description="点右上角「签发密钥」创建一把。创建后明文只显示一次，请立刻复制保存。"
+          description="点右上角「签发密钥」创建一把。创建后明文只显示一次，请立刻复制保存。如果你是普通成员，这里会是空的 —— 只有空间管理员能查看和签发密钥。"
         />
       </div>
 
@@ -249,7 +253,7 @@
 
 <script setup lang="ts">
 /**
- * 平台 API 密钥 —— `POST /v13/apikey/{list,create,update,delete}`
+ * 平台 API 密钥 —— `POST /v1/api-keys/{list,create,update,delete}`
  * ---------------------------------------------------------------
  * 🔴 **安全口径（整个后端最敏感的一块）**：
  *   - 列表里的 `apiKey` **永远是掩码**（前 4 + 后 4，如 `sk-6…adfc`），不是明文；
@@ -264,8 +268,12 @@
  *     ⚠️ `cancelBtn` 只接受 `String | Object | Function | null`，**传 Boolean `false` 非法**
  *     （会报 3 条 Vue warn，且 footer 仍然渲染出一个点了没反应的「取消」按钮）—— 要用 `null`。
  * ⚠️ `update` **改不了凭据本身**（掩码和明文都不变），只能改名称 / 权限 / 有效期。
- * ⚠️ 签发 `platform` 作用域时后端要求 `operatorUserId` 显式非空（否则 `20069`）——
- *    `api/apikey` 里已经恒定补上 `default-user`，正常不会踩。
+ * ⚠️ **非管理员看到的是空列表** —— 后端 `ApiKeyService.list()` 对「不是任何空间的
+ *    active admin」直接返回 `[]`（HTTP 200，不报错），前端**无法区分**
+ *    「没有密钥」和「没权限」。所以文案要写明「只有空间管理员能查看和签发」，
+ *    别让用户以为密钥丢了。
+ * ⚠️ **权限不足的错误码是 `20069`，HTTP 状态是 400（不是 403）** ——
+ *    判断「要管理员权限」只能看 `errorCode`，按 status 判永远命中不了。
  */
 import { onMounted, reactive, ref } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
@@ -361,10 +369,31 @@ async function onCreate(): Promise<void> {
     scopeType.value = created.scopeType as ApiKeyScope
     await reload()
   } catch (err) {
-    createError.value = err instanceof Error ? err.message : '签发失败'
+    createError.value = describeApiKeyError(err, '签发失败')
   } finally {
     creating.value = false
   }
+}
+
+/**
+ * 错误 → 用户可读文案。
+ *
+ * ⚠️ **`20069`（组织域无权限）的 HTTP 状态是 400，不是 403** ——
+ *    按 `status === 403` 判断「要管理员权限」**永远命中不了**，只能看 errorCode。
+ */
+const APIKEY_ERROR_TEXT: Record<string, string> = {
+  /** 组织域权限不够：不是空间 admin */
+  '20069': '需要空间管理员权限才能签发密钥，请联系管理员',
+  /** 空间不存在 */
+  '20060': '空间不存在或已停用',
+  /** scopeType 非法 */
+  '20068': '密钥作用域不合法',
+}
+
+function describeApiKeyError(err: unknown, fallback: string): string {
+  const code = (err as { errorCode?: string | null } | null)?.errorCode ?? null
+  if (typeof code === 'string' && APIKEY_ERROR_TEXT[code]) return APIKEY_ERROR_TEXT[code]
+  return err instanceof Error && err.message ? err.message : fallback
 }
 
 async function copyToken(): Promise<void> {
@@ -415,7 +444,7 @@ async function onUpdate(): Promise<void> {
     editVisible.value = false
     await reload()
   } catch (err) {
-    editError.value = err instanceof Error ? err.message : '更新失败'
+    editError.value = describeApiKeyError(err, '更新失败')
   } finally {
     updating.value = false
   }
@@ -431,7 +460,7 @@ async function onRevoke(key: ApiKey): Promise<void> {
     MessagePlugin.success(`已吊销「${key.name}」`)
     await reload()
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '吊销失败'
+    error.value = describeApiKeyError(err, '吊销失败')
   } finally {
     rowBusy.value = 0
   }

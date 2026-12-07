@@ -265,7 +265,8 @@
  *   - `trigger.timezone` 是 **IANA 名**（如 `Asia/Shanghai`），空 = UTC。
  *   - ⚠️ `lastRunStatus` 没有运行过时是**空字符串 `""`**，不是 `null` —— 这里的 tag 用 `v-if` 判真值。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
 import EmptyState from '@/components/EmptyState.vue'
 import AutomationEditorModal from '@/views/automation/AutomationEditorModal.vue'
@@ -273,12 +274,15 @@ import AutomationRunsDrawer from '@/views/automation/AutomationRunsDrawer.vue'
 import AutomationGrantsDrawer from '@/views/automation/AutomationGrantsDrawer.vue'
 import {
   deleteAutomation,
+  getAutomationDetail,
   listAutomations,
   pauseAutomation,
   resumeAutomation,
   runAutomationNow,
 } from '@/api/automation'
 import type { Automation } from '@/types/automation'
+
+const route = useRoute()
 
 /** 每页条数（后端 `BasePageQuery` 默认 10，上限 100） */
 const PAGE_SIZE = 10
@@ -365,6 +369,13 @@ function statusLabel(status: string | null): string {
       return '运行中'
     case 'queued':
       return '排队中'
+    case 'skipped':
+      return '已跳过'
+    // ⚠️ 后端的状态值是 `awaiting_approval`（8 值枚举），不是 `pending_approval`
+    case 'awaiting_approval':
+      return '等审批'
+    case 'needs_attention':
+      return '需处理'
     default:
       return status || '未知'
   }
@@ -376,8 +387,10 @@ function statusTheme(status: string | null): 'success' | 'danger' | 'warning' | 
     case 'succeeded':
       return 'success'
     case 'failed':
+    case 'needs_attention':
       return 'danger'
     case 'cancelled':
+    case 'awaiting_approval':
       return 'warning'
     case 'running':
     case 'queued':
@@ -468,6 +481,26 @@ function handleEditorSuccess(): void {
 function openRuns(item: Automation): void {
   drawerTarget.value = item
   runsVisible.value = true
+}
+
+/**
+ * 深链：`/platform/automations/:automationId` → 直接打开该自动化的运行历史。
+ *
+ * ⚠️ 后端「等审批」的通知 link 就是 `/platform/automations/<id>`
+ *    （`PendingNotificationVO` L96），用户点通知要能一步落到**放行入口**上，
+ *    而不是停在列表页自己找。
+ */
+async function openRunsFromRoute(): Promise<void> {
+  const raw = route.params.automationId
+  const id = typeof raw === 'string' ? raw : ''
+  if (!id) return
+  try {
+    const detail = await getAutomationDetail({ id })
+    drawerTarget.value = detail
+    runsVisible.value = true
+  } catch (err) {
+    MessagePlugin.error(err instanceof Error ? err.message : '自动化详情加载失败')
+  }
 }
 
 /** 授权管理 */
@@ -570,7 +603,16 @@ async function handleDeleteConfirm(): Promise<void> {
 
 onMounted(() => {
   void loadList()
+  void openRunsFromRoute()
 })
+
+// 深链切换（从通知跳进来）→ 换目标自动化
+watch(
+  () => route.params.automationId,
+  () => {
+    void openRunsFromRoute()
+  },
+)
 </script>
 
 <style scoped lang="less">

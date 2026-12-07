@@ -145,7 +145,7 @@
 /**
  * 知识库文档上传弹窗（分片上传）
  * ---------------------------------------------------------------
- * 上传流程语义（与后端 `POST /customer-service/file/*` 三个接口一一对应）：
+ * 上传流程语义（与后端 `POST /v1/files/*` 三个接口一一对应）：
  *
  *   ① 前端分片算文件 MD5        —— 浏览器 WebCrypto 不支持 MD5，后端秒传认的是 MD5
  *   ② `POST /file/check`        —— needUpload=false → 秒传；uploadedChunks 非空 → 断点续传

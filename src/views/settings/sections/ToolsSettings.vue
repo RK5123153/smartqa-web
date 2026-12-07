@@ -5,7 +5,7 @@
         <div>
           <h2>工具配置</h2>
           <p class="section-description">
-            来自 <code>GET /api/v2/ai/tools</code> 的实时清单，只读。
+            来自 <code>GET /v1/chat/tools</code> 的实时清单，只读。
             <code>available=false</code> 的工具会给出后端给出的不可用原因。
           </p>
         </div>
@@ -70,7 +70,7 @@
 
 <script setup lang="ts">
 /**
- * 工具清单 —— `GET /api/v2/ai/tools`（**裸数组**，无信封）
+ * 工具清单 —— `GET /v1/chat/tools`（**裸数组**，无信封）
  * ---------------------------------------------------------------
  * ⚠️ 工具的**启停**由后端在请求参数（`?tools=`）里决定，
  *    后端没有提供「持久化工具开关」的接口，所以这里只读展示。

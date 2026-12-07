@@ -11,6 +11,11 @@
         @renamed="handleRenamed"
         @deleted="handleDeleted"
       />
+      <!--
+        智能体选择：**不选 = 不用智能体**（请求体里根本不带 agentId，
+        行为与没有智能体这个概念时完全一致）。
+      -->
+      <AgentSelector v-model="selectedAgentId" class="chat-topbar__agent" />
     </div>
 
     <div class="chat_thread" :style="{ '--chat-composer-height': `${composerHeight}px` }">
@@ -144,6 +149,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
 import ChatHeader, { type ChatHeaderSession } from '@/components/ChatHeader.vue'
 import InputField, { type InputSendPayload } from '@/components/Input-field.vue'
+import AgentSelector from '@/components/chat/AgentSelector.vue'
 import MessageTimestamp from '@/components/chat/MessageTimestamp.vue'
 import { SuggestedQuestions, type SuggestedQuestion } from '@/components/suggested-questions'
 import { getChatList, submitFeedback } from '@/api/chat'
@@ -193,6 +199,12 @@ const referenceKnowledge = ref<ChatMessage['knowledge']>([])
 const regeneratingId = ref<string | null>(null)
 /** 每条消息的评分（up / down） */
 const feedbackMap = ref<Record<string, 'up' | 'down'>>({})
+/**
+ * 当前选中的智能体；`null` = 不用智能体。
+ *
+ * ⚠️ **`null` 时请求体里根本不带 `agentId`** —— 行为与没有智能体这个概念时完全一致。
+ */
+const selectedAgentId = ref<number | null>(null)
 
 const {
   messages,
@@ -450,6 +462,8 @@ async function handleSend(payload: InputSendPayload): Promise<void> {
     tools: payload.tools,
     images: payload.images,
     mentionedItems: payload.mentionedItems,
+    // ⚠️ 不选智能体时是 `undefined` → `JSON.stringify` 会把这个键整个丢掉
+    agentId: selectedAgentId.value ?? undefined,
   })
   userHasScrolledUp.value = false
   await nextTick()
@@ -545,7 +559,7 @@ onMounted(async () => {
   const firstQuery = menuStore.consumeFirstQuery()
   if (firstQuery) {
     userHasScrolledUp.value = false
-    await send({ message: firstQuery })
+    await send({ message: firstQuery, agentId: selectedAgentId.value ?? undefined })
     await nextTick()
     scrollToBottom()
   }
@@ -611,6 +625,12 @@ watch(
   box-sizing: border-box;
   border-bottom: 1px solid var(--td-component-stroke);
   background: var(--td-bg-color-container);
+}
+
+/* 智能体选择器靠右（标题左边是会话名，右边留给选择器） */
+.chat-topbar__agent {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .chat_thread {

@@ -88,6 +88,56 @@
       <t-form-item>
         <t-checkbox v-model="form.carryLastResult">把上一次的结果带给下一次</t-checkbox>
       </t-form-item>
+
+      <!--
+        ⚠️ 下面四个枚举字段的取值域**全部来自后端**（`GET /v1/automations/options`），
+           前端不自己维护一份中文文案 —— 后端加值时前端不用跟着改。
+      -->
+      <t-alert v-if="optionsError" theme="warning" :message="optionsError" class="auto-options-error" />
+
+      <t-form-item label="会话模式">
+        <t-select
+          v-model="form.sessionMode"
+          class="auto-field"
+          clearable
+          :options="options.sessionModes"
+          placeholder="留空 = 后端默认（每次运行新建会话）"
+        />
+      </t-form-item>
+
+      <t-form-item label="错过触发时">
+        <t-select
+          v-model="form.misfirePolicy"
+          class="auto-field"
+          clearable
+          :options="options.misfirePolicies"
+          placeholder="留空 = 后端默认（跳过）"
+        />
+      </t-form-item>
+
+      <t-form-item label="上一轮还没跑完时">
+        <t-select
+          v-model="form.overlapPolicy"
+          class="auto-field"
+          clearable
+          :options="options.overlapPolicies"
+          placeholder="留空 = 后端默认（跳过本次）"
+        />
+      </t-form-item>
+
+      <t-form-item label="权限档位">
+        <t-select
+          v-model="form.accessLevel"
+          class="auto-field"
+          clearable
+          :options="options.accessLevels"
+          placeholder="留空 = 后端默认（只读）"
+        />
+        <p class="field-hint">
+          选<strong>「需要确认」</strong>后，<strong>每一次运行都要单独放行</strong> ——
+          建过一条授权也不会永久免审批。放行入口在「运行历史」里。
+        </p>
+      </t-form-item>
     </t-form>
   </t-dialog>
 </template>
@@ -96,22 +146,34 @@
 /**
  * 自动化编辑器（新建 / 编辑）
  * ---------------------------------------------------------------
- * 端点：`POST /v13/automation/create`、`POST /v13/automation/update`、
- *      `POST /v13/automation/validate-trigger`
+ * 端点：`POST /v1/automations/create`、`POST /v1/automations/update`、
+ *      `POST /v1/automations/validate-trigger`、`GET /v1/automations/options`
  *
  * 🔴 **cron 一律 6 段（秒起）**：`秒 分 时 日 月 周`，例 `0 0 9 * * MON-FRI`。
  *    **`@daily` 这类 descriptor 不支持**（非法 → `20054`）—— 表单默认给 6 段模板。
  * ⚠️ `trigger.timezone` 是 **IANA 名**（如 `Asia/Shanghai`），空 = UTC。
  * ⚠️ 触发条件的 cron 字段叫 **`expr`**（不是 `cron`），类型字段叫 `type`。
  *
- * ⚠️ **本表单不提交 `sessionMode` / `misfirePolicy` / `overlapPolicy` / `accessLevel`**：
- *    后端对它们没有枚举校验，只在创建时用默认值兜底（`per_run` / `skip` / `skip` / `read_only`）。
- *    前端不知道完整取值域，**不猜枚举** —— 创建时交给后端默认值，编辑时不传（局部更新，保持原值）。
+ * ✅ **四个枚举字段（`sessionMode` / `misfirePolicy` / `overlapPolicy` / `accessLevel`）
+ *    的取值域由后端下发**（`GET /v1/automations/options`），前端不猜枚举。
+ *    后端只在 create / update 时校验，已落库的行照常读 —— 所以取值域变了不影响存量数据。
+ *
+ * ⚠️ **编辑是局部更新**（没传的字段保持原值）。存量数据里可能有取值域之外的旧值，
+ *    所以提交时**只发取值域内的值** —— 否则会被后端校验挡下，用户改不动别的字段。
  */
-import { reactive, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
-import { createAutomation, updateAutomation, validateAutomationTrigger } from '@/api/automation'
-import type { Automation, AutomationTrigger } from '@/types/automation'
+import {
+  createAutomation,
+  getAutomationOptions,
+  updateAutomation,
+  validateAutomationTrigger,
+} from '@/api/automation'
+import type { Automation, AutomationOptions, AutomationTrigger } from '@/types/automation'
+
+/** 四个枚举字段在表单里的键名 —— 提交时按同一套规则过滤 */
+const ENUM_FIELDS = ['sessionMode', 'misfirePolicy', 'overlapPolicy', 'accessLevel'] as const
+type EnumField = (typeof ENUM_FIELDS)[number]
 
 /** 表单默认值 —— cron 给 6 段模板，别让用户从空串猜格式 */
 function createDefaultForm() {
@@ -129,6 +191,10 @@ function createDefaultForm() {
     approvalTimeoutMinutes: null as number | null,
     notifyOnSuccess: true,
     carryLastResult: false,
+    sessionMode: '' as string,
+    misfirePolicy: '' as string,
+    overlapPolicy: '' as string,
+    accessLevel: '' as string,
   }
 }
 
@@ -146,8 +212,24 @@ const emit = defineEmits<{
   (e: 'success', value: Automation): void
 }>()
 
-const form = reactive(createDefaultForm())
+/**
+ * 表单对象 —— **必须用 ref()**。
+ *
+ * ⚠️ TDesign 的 `<t-form :data>` + 字段 `v-model` 组合下，
+ *    `reactive()` 会让 vue-tsc 报一个指向不到真正原因的 TS2339 假错。
+ */
+const form = ref(createDefaultForm())
 const saving = ref(false)
+
+/** 四个枚举字段的取值域（后端下发） */
+const options = ref<AutomationOptions>({
+  sessionModes: [],
+  misfirePolicies: [],
+  overlapPolicies: [],
+  accessLevels: [],
+})
+/** 取值域加载失败时的提示 */
+const optionsError = ref('')
 
 /** 触发条件校验 */
 const validating = ref(false)
@@ -161,37 +243,66 @@ function formatTime(value: string): string {
   return date.toLocaleString('zh-CN', { hour12: false })
 }
 
+/** 某个枚举字段当前的合法取值集合 */
+function allowedValues(field: EnumField): Set<string> {
+  const list =
+    field === 'sessionMode'
+      ? options.value.sessionModes
+      : field === 'misfirePolicy'
+        ? options.value.misfirePolicies
+        : field === 'overlapPolicy'
+          ? options.value.overlapPolicies
+          : options.value.accessLevels
+  return new Set(list.map((item) => item.value))
+}
+
 /** 打开时回填 / 重置 */
 function hydrate(): void {
-  Object.assign(form, createDefaultForm())
+  form.value = createDefaultForm()
   validateError.value = ''
   nextRuns.value = []
   if (props.mode === 'edit' && props.automation) {
     const target = props.automation
-    form.name = target.name ?? ''
-    form.description = target.description ?? ''
-    form.instruction = target.instruction ?? ''
-    form.modelId = target.modelId ?? ''
+    form.value.name = target.name ?? ''
+    form.value.description = target.description ?? ''
+    form.value.instruction = target.instruction ?? ''
+    form.value.modelId = target.modelId ?? ''
     const trigger = target.trigger
     if (trigger) {
-      form.triggerType = trigger.type === 'once' ? 'once' : 'cron'
-      form.expr = trigger.expr ?? ''
-      form.at = trigger.at ?? ''
-      form.timezone = trigger.timezone ?? ''
+      form.value.triggerType = trigger.type === 'once' ? 'once' : 'cron'
+      form.value.expr = trigger.expr ?? ''
+      form.value.at = trigger.at ?? ''
+      form.value.timezone = trigger.timezone ?? ''
     }
-    form.maxDurationMinutes = target.limits?.maxDurationMinutes ?? null
-    form.approvalTimeoutMinutes = target.approvalTimeoutMinutes ?? null
-    form.notifyOnSuccess = target.notifyOnSuccess ?? true
-    form.carryLastResult = target.carryLastResult ?? false
+    form.value.maxDurationMinutes = target.limits?.maxDurationMinutes ?? null
+    form.value.approvalTimeoutMinutes = target.approvalTimeoutMinutes ?? null
+    form.value.notifyOnSuccess = target.notifyOnSuccess ?? true
+    form.value.carryLastResult = target.carryLastResult ?? false
+    form.value.sessionMode = target.sessionMode ?? ''
+    form.value.misfirePolicy = target.misfirePolicy ?? ''
+    form.value.overlapPolicy = target.overlapPolicy ?? ''
+    form.value.accessLevel = target.accessLevel ?? ''
+  }
+}
+
+/** 拉枚举取值域 */
+async function loadOptions(): Promise<void> {
+  optionsError.value = ''
+  try {
+    options.value = await getAutomationOptions()
+  } catch (e) {
+    optionsError.value = e instanceof Error && e.message ? e.message : '枚举取值域加载失败'
   }
 }
 
 /** 组装触发条件 —— `type=cron` 用 `expr`，`type=once` 用 `at` */
 function buildTrigger(): AutomationTrigger {
   return {
-    type: form.triggerType,
-    ...(form.triggerType === 'cron' ? { expr: form.expr.trim() } : { at: form.at.trim() }),
-    timezone: form.timezone.trim() || null,
+    type: form.value.triggerType,
+    ...(form.value.triggerType === 'cron'
+      ? { expr: form.value.expr.trim() }
+      : { at: form.value.at.trim() }),
+    timezone: form.value.timezone.trim() || null,
   }
 }
 
@@ -212,21 +323,38 @@ async function handleValidate(): Promise<void> {
   }
 }
 
+/**
+ * 组装四个枚举字段的提交体。
+ *
+ * ⚠️ **只发取值域内的值** —— 存量数据里可能有取值域之外的旧值，
+ *    原样回传会被后端枚举校验挡下，用户就改不动别的字段了。
+ */
+function buildEnumPayload(): Partial<Record<EnumField, string>> {
+  const payload: Partial<Record<EnumField, string>> = {}
+  for (const field of ENUM_FIELDS) {
+    const value = form.value[field]
+    if (!value) continue
+    if (!allowedValues(field).has(value)) continue
+    payload[field] = value
+  }
+  return payload
+}
+
 /** 提交 */
 async function handleSubmit(): Promise<void> {
-  if (!form.name.trim()) {
+  if (!form.value.name.trim()) {
     MessagePlugin.warning('请填写名称')
     return
   }
-  if (!form.instruction.trim()) {
+  if (!form.value.instruction.trim()) {
     MessagePlugin.warning('请填写指令')
     return
   }
-  if (form.triggerType === 'cron' && !form.expr.trim()) {
+  if (form.value.triggerType === 'cron' && !form.value.expr.trim()) {
     MessagePlugin.warning('请填写 cron 表达式')
     return
   }
-  if (form.triggerType === 'once' && !form.at.trim()) {
+  if (form.value.triggerType === 'once' && !form.value.at.trim()) {
     MessagePlugin.warning('请填写触发时间')
     return
   }
@@ -234,18 +362,19 @@ async function handleSubmit(): Promise<void> {
   saving.value = true
   try {
     const payload = {
-      name: form.name.trim(),
-      description: form.description.trim(),
-      modelId: form.modelId.trim(),
-      instruction: form.instruction.trim(),
+      name: form.value.name.trim(),
+      description: form.value.description.trim(),
+      modelId: form.value.modelId.trim(),
+      instruction: form.value.instruction.trim(),
       trigger: buildTrigger(),
-      notifyOnSuccess: form.notifyOnSuccess,
-      carryLastResult: form.carryLastResult,
-      ...(form.approvalTimeoutMinutes !== null
-        ? { approvalTimeoutMinutes: form.approvalTimeoutMinutes }
+      notifyOnSuccess: form.value.notifyOnSuccess,
+      carryLastResult: form.value.carryLastResult,
+      ...buildEnumPayload(),
+      ...(form.value.approvalTimeoutMinutes !== null
+        ? { approvalTimeoutMinutes: form.value.approvalTimeoutMinutes }
         : {}),
-      ...(form.maxDurationMinutes !== null
-        ? { limits: { maxDurationMinutes: form.maxDurationMinutes } }
+      ...(form.value.maxDurationMinutes !== null
+        ? { limits: { maxDurationMinutes: form.value.maxDurationMinutes } }
         : {}),
     }
 
@@ -264,6 +393,10 @@ async function handleSubmit(): Promise<void> {
     saving.value = false
   }
 }
+
+onMounted(() => {
+  void loadOptions()
+})
 
 watch(
   () => [props.visible, props.mode, props.automation?.id] as const,
@@ -301,6 +434,14 @@ watch(
   color: var(--td-error-color);
   font-size: var(--app-text-xs);
   line-height: 18px;
+}
+
+.auto-field {
+  width: 100%;
+}
+
+.auto-options-error {
+  margin-bottom: var(--app-space-4);
 }
 
 .next-runs {

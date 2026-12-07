@@ -186,7 +186,7 @@ import { useSettingsStore } from '@/stores/settings'
 import type { KnowledgeBaseVO, ToolInfo } from '@/types/api'
 import type { MentionItem, UploadedImage } from '@/composables/useChatStream'
 
-/** 发送载荷 —— 组装成 `POST /api/chat/completion` 的 body */
+/** 发送载荷 —— 组装成 `POST /v1/chat/completions` 的 body */
 export interface InputSendPayload {
   message: string
   modelName: string

@@ -5,7 +5,7 @@
         <div>
           <h2>审计日志</h2>
           <p class="section-description">
-            来自 <code>POST /api/v13/audit/list</code>。
+            来自 <code>POST /v1/audit-logs/list</code>。
             <strong>游标分页</strong>：按 id 倒序往下翻，
             <code>nextCursor = "0"</code> 表示已经没有更老的记录。
           </p>
@@ -129,7 +129,7 @@
 
 <script setup lang="ts">
 /**
- * 审计日志 —— `POST /v13/audit/list`（**游标分页**）
+ * 审计日志 —— `POST /v1/audit-logs/list`（**游标分页**）
  * ---------------------------------------------------------------
  * ⚠️ 游标语义：`afterId` = 「取 id **比它更小**的行」（不含等于），数据按 id **倒序**。
  *    不给 `afterId` 就是从头取最新的。

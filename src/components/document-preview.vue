@@ -96,11 +96,11 @@
  * （抽屉 + 头部标题栏 + 正文区 + 空状态）。
  *
  * 走两个后端端点（`smartqa-service/docs/BACKFILL-API.md` §文档与PDF预览）：
- *   - `GET /customer-service/file/{id}/preview` → `{ id, originalFileName, fileType, content }`
+ *   - `GET /v1/files/{id}/preview` → `{ id, originalFileName, fileType, content }`
  *       · `fileType = markdown` → marked 渲染 + DOMPurify 消毒
  *       · `fileType = text`     → 等宽纯文本
  *       · `fileType = pdf`      → **`content` 是 `null`（不是报错）**，正文另走下一个端点
- *   - `GET /customer-service/file/{id}/pdf` → **PDF 字节流**（`getBlob` 拿，
+ *   - `GET /v1/files/{id}/pdf` → **PDF 字节流**（`getBlob` 拿，
  *       转 object URL 后交给浏览器内置阅读器；非 PDF 文件打这个端点会抛 `20046`）
  *
  * ⚠️ **和 WeKnora 的差异**：WeKnora 的预览器支持 20+ 种格式（表格 / 课件 /

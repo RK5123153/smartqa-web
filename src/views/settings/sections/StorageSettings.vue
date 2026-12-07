@@ -5,8 +5,8 @@
         <div>
           <h2>存储后端</h2>
           <p class="section-description">
-            类型来自 <code>GET /api/v13/engine/storage/types</code>，清单来自
-            <code>POST /api/v13/engine/storage/list</code>。
+            类型来自 <code>GET /v1/engines/storage/types</code>，清单来自
+            <code>POST /v1/engines/storage/list</code>。
             <strong>密钥出参只有掩码</strong>（<code>secretAccessKey</code> 走独立凭据表）。
           </p>
         </div>
@@ -58,6 +58,7 @@
               </t-tag>
             </div>
             <p class="resource-row__desc">
+              <template v-if="descriptionOf(backend)">{{ descriptionOf(backend) }}</template>
               <template v-if="backend.config.endpoint">地址：{{ backend.config.endpoint }}</template>
               <template v-else>（未填地址）</template>
               <template v-if="backend.config.bucketName"> · 桶：{{ backend.config.bucketName }}</template>
@@ -125,8 +126,8 @@
       <t-alert
         v-if="editingId"
         class="st-dialog-note"
-        theme="warning"
-        message="后端的修改接口只搬运 7 个连接字段（mode / endpoint / region / accessKeyId / bucketName / pathPrefix / appId）。useSsl、forcePathStyle、临时桶与密钥不会落库，保存后这些字段会被清空 —— 需要改请删除后重建。密钥本身在凭据表里，不受影响。"
+        theme="info"
+        message="修改接口只搬运 7 个连接字段（mode / endpoint / region / accessKeyId / bucketName / pathPrefix / appId），其余字段后端做深合并 —— useSsl、forcePathStyle、临时桶和密钥都会原样保留，不会被清空。"
       />
 
       <div class="st-field">
@@ -148,7 +149,7 @@
         <label class="st-field__label">说明</label>
         <t-textarea
           v-model="form.description"
-          placeholder="选填（后端出参不返回说明，编辑时无法回填）"
+          placeholder="选填"
           :autosize="{ minRows: 2, maxRows: 4 }"
         />
       </div>
@@ -176,7 +177,7 @@
         <p class="st-field-hint">{{ field.hint }}</p>
       </div>
 
-      <!-- 密钥与开关只在新建时可填：修改接口不搬运它们 -->
+      <!-- 密钥与开关只在新建时可填：修改接口不搬运它们（深合并会原样保留） -->
       <template v-if="!editingId">
         <div class="st-field">
           <label class="st-field__label">secretAccessKey（密钥）</label>
@@ -192,7 +193,7 @@
           </p>
         </div>
 
-        <div class="st-field-group">高级开关（仅新建时生效）</div>
+        <div class="st-field-group">高级开关（仅新建时可设置，编辑时保留原值）</div>
 
         <div class="st-field st-field--inline">
           <label class="st-field__label">useSsl</label>
@@ -231,24 +232,25 @@
 
 <script setup lang="ts">
 /**
- * 存储后端分区 —— `/v13/engine/storage/**`
+ * 存储后端分区 —— `/v1/engines/storage/**`
  * ---------------------------------------------------------------
  * 端点：
- *   GET  /v13/engine/storage/types        支持的类型（裸字符串数组）
- *   POST /v13/engine/storage/list         清单 + defaultStorageBackendId
- *   POST /v13/engine/storage/create       新建（secretAccessKey 走凭据表）
- *   POST /v13/engine/storage/update       修改（**只搬运 7 个连接字段**）
- *   POST /v13/engine/storage/delete       删除
- *   POST /v13/engine/storage/set-default  设默认
- *   POST /v13/engine/storage/test         连通性测试
+ *   GET  /v1/engines/storage/types        支持的类型（裸字符串数组）
+ *   POST /v1/engines/storage/list         清单 + defaultStorageBackendId
+ *   POST /v1/engines/storage/create       新建（secretAccessKey 走凭据表）
+ *   POST /v1/engines/storage/update       修改（**只搬运 7 个连接字段**）
+ *   POST /v1/engines/storage/delete       删除
+ *   POST /v1/engines/storage/set-default  设默认
+ *   POST /v1/engines/storage/test         连通性测试
  *
  * ⚠️ 三个必须知道的口径：
  *   1. `StorageBackendVO` **没有** `isDefault` 字段 —— 默认后端只能从
  *      `defaultStorageBackendId` 认（没设默认时这个键整个不存在）；
  *   2. `secretAccessKey` 出参是凭据表里的掩码，`accessKeyId` 因为键名「看起来像密钥」
  *      也会被后端挪进凭据表并掩码 —— 两者都拿不到明文；
- *   3. `update` 的 `config` 是整体替换且只搬运 7 个字段，
- *      所以 useSsl / forcePathStyle / 临时桶保存后会被清成 null（已在弹窗里明示）。
+ *   3. ✅ `update` 的 `config` 现在是**深合并** —— 只搬运 7 个连接字段，
+ *      但没传的字段（useSsl / forcePathStyle / 临时桶…）**原样保留，不会被清空**。
+ *      （早前是整体替换，保存一次就把这些字段静默清成 null。）
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -335,6 +337,11 @@ function secretConfigured(backend: StorageBackend): boolean {
   return typeof value === 'string' && value.length > 0
 }
 
+/** 出参里的说明（后端 VO 已补出参，老数据可能是 null） */
+function descriptionOf(backend: StorageBackend): string {
+  return (backend as { description?: string | null }).description ?? ''
+}
+
 function toMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback
 }
@@ -371,9 +378,8 @@ function openEdit(backend: StorageBackend): void {
   editingId.value = backend.id
   form.name = backend.name
   form.provider = backend.provider ?? ''
-  // ⚠️ `StorageBackendVO` 出参**没有** description 字段，编辑时无法回填；
-  //    留空提交 null，后端 update 走 COALESCE → 原有说明保持不变。
-  form.description = ''
+  // 说明现在有出参了，可以回填；留空提交 null 时后端走 COALESCE → 原有说明保持不变。
+  form.description = descriptionOf(backend)
   form.status = backend.status ?? 'active'
   form.isDefault = backend.id === defaultId.value
   const config = backend.config ?? {}
