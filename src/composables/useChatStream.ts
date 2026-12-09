@@ -21,6 +21,7 @@ import { getCurrentInstance, onUnmounted, ref, type Ref } from 'vue'
 import { getMessageList, rollbackLastTurn } from '@/api/chat'
 import { openChatStream, type ChatStreamHandlers, type StreamHandle } from '@/api/chat/streame'
 import { ACCEPT_LANGUAGE, apiUrl, generateRequestId } from '@/utils/request'
+import { getAuthToken, isTokenExemptPath } from '@/utils/auth'
 import type {
   FindChatHistoryMessageItem,
   SseKnowledgeItem,
@@ -203,7 +204,29 @@ function reindexTurns(list: ChatMessage[]): void {
  * `POST /v1/multimodal-chats/generateStream` 是 multipart：文件字段 `file` + `message` + `model`。
  * ⚠️ 不能手写 Content-Type —— 浏览器要自己带 boundary。
  * ⚠️ 这个通道**不支持 agentId**（后端主对话接口才认智能体）。
+ * ⚠️ **鉴权头要自己拼** —— SSE 不过 axios 拦截器，缺了 `Authorization`
+ *    后端切 enforced 之后这条通道会直接 401（看图说话整个不可用）。
  * ================================================================== */
+
+/**
+ * 组装 multipart SSE 的请求头。
+ *
+ * ⚠️ **必须带 `Authorization`** —— 这条通道走 `fetchEventSource`，不过 axios 拦截器，
+ *    不会自动加 token。缺了它，后端切 enforced 之后看图说话会直接 401。
+ * ⚠️ **不要手写 `Content-Type`** —— multipart 的 boundary 得让浏览器自己生成。
+ */
+function buildMultipartHeaders(path: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: 'text/event-stream',
+    'Accept-Language': ACCEPT_LANGUAGE,
+    'X-Request-Id': generateRequestId(12),
+  }
+  if (!isTokenExemptPath(path)) {
+    const token = getAuthToken()
+    if (token) headers.Authorization = `Bearer ${token}`
+  }
+  return headers
+}
 
 function openMultipartChatStream(
   path: string,
@@ -217,11 +240,7 @@ function openMultipartChatStream(
     try {
       await fetchEventSource(url, {
         method: 'POST',
-        headers: {
-          Accept: 'text/event-stream',
-          'Accept-Language': ACCEPT_LANGUAGE,
-          'X-Request-Id': generateRequestId(12),
-        },
+        headers: buildMultipartHeaders(path),
         body: form,
         signal: controller.signal,
         openWhenHidden: true,

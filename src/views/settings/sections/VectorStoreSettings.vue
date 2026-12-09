@@ -437,9 +437,10 @@ function openCreate(): void {
 function openEdit(entity: VectorStoreEntity): void {
   editingId.value = entity.id
   form.name = entity.name
-  // ⚠️ `VectorStoreEntityVO` 出参**没有** description 字段，所以编辑时无法回填；
-  //    留空提交 null，后端 update 走 COALESCE → 原有说明保持不变。
-  form.description = ''
+  // ✅ `VectorStoreEntityVO` 现在**有** description 出参了（后端已补）→ 直接回填。
+  // ⚠️ **不能留空**：后端 update 是**直接赋值**（`setDescription(req.getDescription())`，
+  //    没有 COALESCE），提交 null 会把已有的说明**清空** —— 改个别的字段也会丢说明。
+  form.description = descriptionOf(entity)
   form.engineType = entity.engineType ?? ''
   form.status = 'active'
   form.isDefault = false
