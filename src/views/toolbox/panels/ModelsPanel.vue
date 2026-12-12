@@ -93,11 +93,14 @@
       </div>
     </t-loading>
 
+    <!-- 服务端默认模型（F-5）—— 只有「对话默认」可设，「视觉默认」只读 -->
+    <ModelDefaultsCard @changed="handleChanged" />
+
     <!-- 新建 / 编辑 / 删除都走这个弹窗（F-3） -->
     <ModelEditorDialog
       v-model:visible="editorVisible"
       :model="editingModel"
-      @changed="handleEditorChanged"
+      @changed="handleChanged"
     />
   </section>
 </template>
@@ -108,7 +111,8 @@
  * ---------------------------------------------------------------
  * 清单读走 `src/api/catalog` 的 `getModelListByScope('manage')`
  * （**不改 `getModelList()` 本身**），厂商图标 / 名称走 `GET /v1/models/providers`。
- * 增删改与 API Key 全部在 `ModelEditorDialog` 里做（F-3）。
+ * 增删改与 API Key 全部在 `ModelEditorDialog` 里做（F-3），
+ * 服务端默认模型在 `ModelDefaultsCard` 里做（F-5）。
  *
  * ⚠️ **四个必须记住的口径**：
  *   1. **必须用 `scope=manage`** —— 默认的 `usable` 口径只列 enabled 且调得通的，
@@ -125,6 +129,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ModelDefaultsCard from '@/components/models/ModelDefaultsCard.vue'
 import ModelEditorDialog from '@/components/models/ModelEditorDialog.vue'
 import { getModelListByScope } from '@/api/catalog'
 import { listModelProviders } from '@/api/toolbox'
@@ -234,8 +239,8 @@ function openEditor(model: ModelInfo | null): void {
   editorVisible.value = true
 }
 
-/** 弹窗里建 / 改 / 删 / 换密钥成功 → 重新拉清单 + 让外层刷新角标 */
-async function handleEditorChanged(): Promise<void> {
+/** 弹窗（建 / 改 / 删 / 换密钥）或默认模型卡片变了 → 重新拉清单 + 让外层刷新角标 */
+async function handleChanged(): Promise<void> {
   await reload()
   emit('changed')
 }
