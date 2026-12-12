@@ -130,177 +130,16 @@
 
     <t-divider />
 
-    <!-- ============ 模型管理 ============ -->
+    <!-- ============ 模型管理（已移到「模型」tab） ============ -->
     <div class="panel-head">
       <div class="panel-head__text">
         <h3>模型管理</h3>
         <p>
-          清单来自 <code>GET /v1/models</code>（只读），写操作走
-          <code>POST /v1/models/create|update|delete|credential/*</code>。
+          模型清单、厂商、API Key 与高级参数都在工具箱的<strong>「模型」</strong>tab 里配置，
+          这里不再提供模型管理入口。
         </p>
       </div>
-      <div class="panel-head__actions">
-        <t-button variant="outline" size="small" :loading="modelsLoading" @click="loadModels">
-          <template #icon><t-icon name="refresh" size="16px" /></template>
-          刷新
-        </t-button>
-        <t-button theme="primary" size="small" @click="openModelEditor('create', null)">
-          <template #icon><t-icon name="add" size="16px" /></template>
-          新建模型
-        </t-button>
-      </div>
     </div>
-
-    <t-alert v-if="modelsError" theme="error" :message="modelsError" class="panel-alert" />
-    <t-alert
-      theme="warning"
-      message="清单口径提示：GET /v1/models 只列「provider 在 application-models.yml 里配了 key」的模型，且带 30 秒内存缓存 —— 新建/修改的模型写的是数据库，不一定立刻出现在这个清单里。"
-      class="panel-alert"
-    />
-
-    <t-loading :loading="modelsLoading" size="small">
-      <EmptyState
-        v-if="models.length === 0 && !modelsError"
-        compact
-        icon="control-platform"
-        title="清单里没有模型"
-        description="GET /v1/models 没有返回任何模型。"
-      />
-      <div v-else class="resource-list">
-        <article v-for="model in models" :key="model.code" class="resource-row">
-          <div class="resource-row__main">
-            <div class="resource-row__title">
-              <span class="resource-row__name">{{ model.name }}</span>
-              <span class="resource-row__code">{{ model.code }}</span>
-              <t-tag v-if="model.webSearch" theme="success" variant="light" size="small">
-                支持联网搜索
-              </t-tag>
-            </div>
-            <p class="resource-row__desc">{{ model.description || '暂无说明' }}</p>
-            <p class="resource-row__meta">
-              <span>提供方：{{ model.provider || '未知' }}</span>
-            </p>
-          </div>
-          <div class="resource-row__actions">
-            <t-button
-              variant="text"
-              size="small"
-              :loading="modelCredentialStatusLoading === model.code"
-              @click="openModelCredential(model.code)"
-            >
-              凭据
-            </t-button>
-            <t-button variant="text" size="small" @click="openModelEditor('edit', model)">
-              编辑
-            </t-button>
-            <t-button variant="text" theme="danger" size="small" @click="confirmModelDelete(model)">
-              删除
-            </t-button>
-          </div>
-        </article>
-      </div>
-    </t-loading>
-
-    <!-- 新建 / 编辑模型 -->
-    <t-dialog
-      v-model:visible="modelEditorVisible"
-      :header="modelEditorMode === 'create' ? '新建模型' : '编辑模型'"
-      :confirm-btn="{ content: '保存', theme: 'primary', loading: modelSaving }"
-      cancel-btn="取消"
-      :close-on-esc="true"
-      :close-on-overlay-click="false"
-      width="560px"
-      @confirm="handleModelSave"
-    >
-      <t-form :data="modelForm" label-align="top">
-        <t-form-item label="模型 code" required>
-          <t-input
-            v-model="modelForm.code"
-            :disabled="modelEditorMode === 'edit'"
-            placeholder="调用时 ?model= 传它"
-          />
-        </t-form-item>
-        <t-form-item label="展示名" required>
-          <t-input v-model="modelForm.name" placeholder="例如：MiniMax-M3" />
-        </t-form-item>
-        <t-form-item label="提供方" required>
-          <t-input v-model="modelForm.provider" placeholder="例如：minimax / openai" />
-        </t-form-item>
-        <t-form-item label="Base URL">
-          <t-input v-model="modelForm.baseUrl" placeholder="https://api.example.com/v1" />
-        </t-form-item>
-        <t-form-item label="说明">
-          <t-input v-model="modelForm.description" placeholder="一句话说明" />
-        </t-form-item>
-        <t-form-item label="支持联网搜索">
-          <t-switch v-model="modelForm.webSearch" />
-        </t-form-item>
-        <t-form-item label="启用">
-          <t-switch v-model="modelForm.enabled" />
-        </t-form-item>
-      </t-form>
-      <t-alert
-        theme="info"
-        message="API Key 请到「凭据」里配 —— 写入后只回「已配置」和掩码，明文永不回下发。"
-      />
-    </t-dialog>
-
-    <!-- 模型凭据 -->
-    <t-dialog
-      v-model:visible="modelCredentialVisible"
-      :header="`模型凭据 · ${modelCredentialCode}`"
-      :confirm-btn="{ content: '保存凭据', theme: 'primary', loading: modelCredentialSaving }"
-      cancel-btn="关闭"
-      :close-on-esc="true"
-      :close-on-overlay-click="false"
-      width="560px"
-      @confirm="handleModelCredentialSave"
-    >
-      <t-alert
-        theme="info"
-        message="凭据只写不读：保存后后端只回「已配置」和掩码，明文永远拿不回来。"
-        class="panel-alert"
-      />
-      <div v-if="modelCredentialFields.length > 0" class="credential-list">
-        <div v-for="field in modelCredentialFields" :key="field.name" class="credential-row">
-          <div class="credential-row__main">
-            <span class="credential-row__name">{{ field.name }}</span>
-            <t-tag :theme="field.configured ? 'success' : 'default'" variant="light" size="small">
-              {{ field.configured ? '已配置' : '未配置' }}
-            </t-tag>
-            <span v-if="field.masked" class="credential-row__masked">掩码 {{ field.masked }}</span>
-          </div>
-        </div>
-      </div>
-      <EmptyState
-        v-else
-        compact
-        icon="lock-on"
-        title="还没有配置任何凭据"
-        description="在下面填字段名和值，保存后写入后端凭据表。"
-      />
-      <t-form :data="modelCredentialForm" label-align="top" class="credential-form">
-        <t-form-item label="字段名">
-          <t-input v-model="modelCredentialForm.field" placeholder="apiKey / appSecret" />
-        </t-form-item>
-        <t-form-item label="值（明文，提交后不可回读）">
-          <t-input v-model="modelCredentialForm.secret" type="password" placeholder="粘贴密钥" />
-        </t-form-item>
-      </t-form>
-    </t-dialog>
-
-    <!-- 删除模型 -->
-    <t-dialog
-      v-model:visible="modelDeleteVisible"
-      header="删除模型"
-      :confirm-btn="{ content: '删除', theme: 'danger', loading: modelDeleting }"
-      cancel-btn="取消"
-      :close-on-esc="true"
-      :close-on-overlay-click="false"
-      @confirm="handleModelDelete"
-    >
-      确定要删除模型「{{ pendingModelDelete?.name }}」（code: {{ pendingModelDelete?.code }}）吗？不可恢复。
-    </t-dialog>
   </section>
 </template>
 
@@ -308,44 +147,28 @@
 /**
  * 工具与模型面板
  * ---------------------------------------------------------------
- * 三块内容：
+ * 两块内容：
  *   1. 浏览器连接状态 —— `GET /v1/browsers/status`
  *   2. 工具目录 + 保存选择 —— `GET tools/catalog`、`GET/POST tools/selection`
- *   3. 模型管理 —— 读走 `src/api/catalog` 的 `getModelList()`（**不改它**），
- *      写走 `/v1/models/create|update|delete|credential/update|credential/status`
  *
- * ⚠️ **四个必须记住的口径**：
- *   1. **凭据只写不读** —— 出参只有 `{ configured, masked }`。
- *   2. **`POST tools/selection` 不能传空串**（后端 `@NotBlank` → `10001`），
+ * ⚠️ **模型管理已移到工具箱的「模型」tab**（F-2 / F-3）—— 这里只剩一行引导，
+ *    不再提供清单 / 增删改 / 凭据入口（同一页两套模型管理入口本身就是缺陷）。
+ *
+ * ⚠️ **两个必须记住的口径**：
+ *   1. **`POST tools/selection` 不能传空串**（后端 `@NotBlank` → `10001`），
  *      「全关」要传 `none`；全开传 `all`。
- *   3. **`GET tools/selection` 没存过时返回 `null`**（不是空串）—— 当成「走默认值」。
- *   4. **新建的模型不一定出现在 `GET /v1/models`** —— 读接口只给
- *      「provider 在 application-models.yml 里配了 key」的模型 + 30 秒缓存，
- *      写接口写的是 DB。界面如实提示，**不伪造列表**。
+ *   2. **`GET tools/selection` 没存过时返回 `null`**（不是空串）—— 当成「走默认值」。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import EmptyState from '@/components/EmptyState.vue'
-import { getModelList } from '@/api/catalog'
 import {
-  createModel,
-  deleteModel,
   getBrowserStatus,
-  getModelCredentialStatus,
   getToolCatalog,
   getToolSelection,
   saveToolSelection,
-  updateModel,
-  updateModelCredential,
 } from '@/api/toolbox'
-import type { ModelInfo } from '@/types/api'
-import type {
-  AvailableTool,
-  BrowserStatus,
-  CredentialStatusMap,
-  ModelSavePayload,
-  ToolCatalog,
-} from '@/types/toolbox'
+import type { AvailableTool, BrowserStatus, ToolCatalog } from '@/types/toolbox'
 
 /* ==================================================================
  * 浏览器
@@ -493,206 +316,12 @@ async function handleSaveSelection(): Promise<void> {
 }
 
 /* ==================================================================
- * 模型管理
- * ================================================================== */
-
-const models = ref<ModelInfo[]>([])
-const modelsLoading = ref(false)
-const modelsError = ref('')
-
-async function loadModels(): Promise<void> {
-  modelsLoading.value = true
-  modelsError.value = ''
-  try {
-    const list = await getModelList()
-    models.value = Array.isArray(list) ? list : []
-  } catch (err) {
-    models.value = []
-    modelsError.value = err instanceof Error ? err.message : '模型清单加载失败'
-  } finally {
-    modelsLoading.value = false
-  }
-}
-
-/* ---- 新建 / 编辑 ---- */
-
-const modelEditorVisible = ref(false)
-const modelEditorMode = ref<'create' | 'edit'>('create')
-const modelSaving = ref(false)
-/**
- * 表单对象一律用 `ref()` 而不是 `reactive()`。
- *
- * ⚠️ 实测：`<t-form :data="X">` + `v-model="X.prop"` 这种组合下，
- * vue-tsc 会给绑定追加 `.value`（对 ref 正确，对 reactive 报
- * `Property 'value' does not exist`）。改用 ref 后类型检查通过。
- */
-const modelForm = ref({
-  code: '',
-  name: '',
-  provider: '',
-  baseUrl: '',
-  description: '',
-  webSearch: false,
-  enabled: true,
-})
-
-function openModelEditor(mode: 'create' | 'edit', model: ModelInfo | null): void {
-  modelEditorMode.value = mode
-  if (model) {
-    modelForm.value = {
-      code: model.code ?? '',
-      name: model.name ?? '',
-      provider: model.provider ?? '',
-      baseUrl: '',
-      description: model.description ?? '',
-      webSearch: model.webSearch === true,
-      enabled: true,
-    }
-  } else {
-    modelForm.value = {
-      code: '',
-      name: '',
-      provider: '',
-      baseUrl: '',
-      description: '',
-      webSearch: false,
-      enabled: true,
-    }
-  }
-  modelEditorVisible.value = true
-}
-
-async function handleModelSave(): Promise<void> {
-  const draft = modelForm.value
-  if (!draft.code.trim() || !draft.name.trim() || !draft.provider.trim()) {
-    MessagePlugin.warning('code / 展示名 / 提供方都不能为空')
-    return
-  }
-  const payload: ModelSavePayload = {
-    code: draft.code.trim(),
-    name: draft.name.trim(),
-    provider: draft.provider.trim(),
-    baseUrl: draft.baseUrl.trim() || null,
-    description: draft.description.trim() || null,
-    webSearch: draft.webSearch,
-    enabled: draft.enabled,
-  }
-  modelSaving.value = true
-  try {
-    if (modelEditorMode.value === 'create') {
-      const created = await createModel(payload)
-      MessagePlugin.success(`模型「${created.name}」已创建`)
-    } else {
-      const updated = await updateModel(payload)
-      MessagePlugin.success(`模型「${updated.name}」已更新`)
-    }
-    modelEditorVisible.value = false
-    await loadModels()
-  } catch (err) {
-    // 20071 / 20072 / 20079 都是后端的中文原因
-    MessagePlugin.error(err instanceof Error ? err.message : '保存模型失败')
-  } finally {
-    modelSaving.value = false
-  }
-}
-
-/* ---- 凭据 ---- */
-
-const modelCredentialVisible = ref(false)
-const modelCredentialCode = ref('')
-const modelCredentialStatus = ref<CredentialStatusMap>({})
-const modelCredentialStatusLoading = ref<string | null>(null)
-const modelCredentialSaving = ref(false)
-const modelCredentialForm = ref({ field: '', secret: '' })
-
-const modelCredentialFields = computed(() =>
-  Object.entries(modelCredentialStatus.value).map(([name, field]) => ({
-    name,
-    configured: field?.configured === true,
-    masked: field?.masked ?? null,
-  })),
-)
-
-async function openModelCredential(code: string): Promise<void> {
-  modelCredentialCode.value = code
-  modelCredentialStatus.value = {}
-  modelCredentialForm.value = { field: '', secret: '' }
-  modelCredentialVisible.value = true
-  modelCredentialStatusLoading.value = code
-  try {
-    modelCredentialStatus.value = await getModelCredentialStatus(code)
-  } catch (err) {
-    MessagePlugin.error(err instanceof Error ? err.message : '读取凭据状态失败')
-  } finally {
-    modelCredentialStatusLoading.value = null
-  }
-}
-
-async function handleModelCredentialSave(): Promise<void> {
-  const code = modelCredentialCode.value
-  const field = modelCredentialForm.value.field.trim()
-  const secret = modelCredentialForm.value.secret
-  if (!code) return
-  if (!field) {
-    MessagePlugin.warning('字段名不能为空')
-    return
-  }
-  if (!secret) {
-    MessagePlugin.warning('值不能为空')
-    return
-  }
-  modelCredentialSaving.value = true
-  try {
-    modelCredentialStatus.value = await updateModelCredential({
-      code,
-      body: { [field]: secret },
-    })
-    MessagePlugin.success(`凭据「${field}」已保存`)
-    modelCredentialForm.value = { field, secret: '' }
-  } catch (err) {
-    MessagePlugin.error(err instanceof Error ? err.message : '保存凭据失败')
-  } finally {
-    modelCredentialSaving.value = false
-  }
-}
-
-/* ---- 删除 ---- */
-
-const modelDeleteVisible = ref(false)
-const modelDeleting = ref(false)
-const pendingModelDelete = ref<ModelInfo | null>(null)
-
-function confirmModelDelete(model: ModelInfo): void {
-  pendingModelDelete.value = model
-  modelDeleteVisible.value = true
-}
-
-async function handleModelDelete(): Promise<void> {
-  const target = pendingModelDelete.value
-  if (!target) return
-  modelDeleting.value = true
-  try {
-    await deleteModel(target.code)
-    MessagePlugin.success(`模型「${target.name}」已删除`)
-    modelDeleteVisible.value = false
-    pendingModelDelete.value = null
-    await loadModels()
-  } catch (err) {
-    // 内置模型 20077 / 不存在 20070
-    MessagePlugin.error(err instanceof Error ? err.message : '删除模型失败')
-  } finally {
-    modelDeleting.value = false
-  }
-}
-
-/* ==================================================================
  * 生命周期
  * ================================================================== */
 
 onMounted(() => {
   void loadBrowser()
   void loadTools()
-  void loadModels()
 })
 
 // 清单变了（刷新）→ 重新按当前选择串解析勾选
@@ -844,113 +473,4 @@ watch(catalog, () => {
   }
 }
 
-.resource-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--app-space-3);
-}
-
-.resource-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--app-space-4);
-  padding: var(--app-space-4);
-  border: 1px solid var(--td-component-stroke);
-  border-radius: var(--app-radius-md);
-  background: var(--td-bg-color-container);
-  flex-wrap: wrap;
-
-  &__main {
-    flex: 1;
-    min-width: 0;
-  }
-
-  &__title {
-    display: flex;
-    align-items: center;
-    gap: var(--app-space-2);
-    flex-wrap: wrap;
-  }
-
-  &__name {
-    font-size: var(--app-text-md);
-    font-weight: 600;
-    color: var(--td-text-color-primary);
-  }
-
-  &__code {
-    font-family: var(--app-font-family-mono);
-    font-size: var(--app-text-xs);
-    color: var(--td-text-color-placeholder);
-  }
-
-  &__desc {
-    margin: var(--app-space-2) 0 0;
-    color: var(--td-text-color-secondary);
-    font-size: var(--app-text-sm);
-    line-height: 20px;
-  }
-
-  &__meta {
-    display: flex;
-    gap: var(--app-space-4);
-    flex-wrap: wrap;
-    margin: var(--app-space-2) 0 0;
-    color: var(--td-text-color-placeholder);
-    font-size: var(--app-text-xs);
-    line-height: 18px;
-  }
-
-  &__actions {
-    display: flex;
-    align-items: center;
-    gap: var(--app-space-1);
-    flex-shrink: 0;
-    flex-wrap: wrap;
-  }
-}
-
-.credential-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--app-space-2);
-  margin-bottom: var(--app-space-4);
-}
-
-.credential-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--app-space-3);
-  padding: var(--app-space-2) var(--app-space-3);
-  border: 1px solid var(--td-component-stroke);
-  border-radius: var(--app-radius-sm);
-  background: var(--td-bg-color-secondarycontainer);
-
-  &__main {
-    display: flex;
-    align-items: center;
-    gap: var(--app-space-2);
-    min-width: 0;
-    flex-wrap: wrap;
-  }
-
-  &__name {
-    font-family: var(--app-font-family-mono);
-    font-size: var(--app-text-sm);
-    color: var(--td-text-color-primary);
-  }
-
-  &__masked {
-    color: var(--td-text-color-placeholder);
-    font-size: var(--app-text-xs);
-  }
-}
-
-.credential-form {
-  margin-top: var(--app-space-3);
-  padding-top: var(--app-space-3);
-  border-top: 1px solid var(--td-component-stroke);
-}
 </style>
