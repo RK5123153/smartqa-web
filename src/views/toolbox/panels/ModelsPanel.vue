@@ -15,6 +15,10 @@
           <template #icon><t-icon name="refresh" size="16px" /></template>
           刷新
         </t-button>
+        <t-button theme="primary" size="small" @click="openEditor(null)">
+          <template #icon><t-icon name="add" size="16px" /></template>
+          新建模型
+        </t-button>
       </div>
     </div>
 
@@ -81,18 +85,30 @@
               <span v-if="model.managed === false">来源：yml 兜底</span>
             </p>
           </div>
+
+          <div class="resource-row__actions">
+            <t-button variant="text" size="small" @click="openEditor(model)">编辑</t-button>
+          </div>
         </article>
       </div>
     </t-loading>
+
+    <!-- 新建 / 编辑 / 删除都走这个弹窗（F-3） -->
+    <ModelEditorDialog
+      v-model:visible="editorVisible"
+      :model="editingModel"
+      @changed="handleEditorChanged"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
 /**
- * 模型面板（只读）
+ * 模型面板
  * ---------------------------------------------------------------
- * 只读清单：读走 `src/api/catalog` 的 `getModelListByScope('manage')`
+ * 清单读走 `src/api/catalog` 的 `getModelListByScope('manage')`
  * （**不改 `getModelList()` 本身**），厂商图标 / 名称走 `GET /v1/models/providers`。
+ * 增删改与 API Key 全部在 `ModelEditorDialog` 里做（F-3）。
  *
  * ⚠️ **四个必须记住的口径**：
  *   1. **必须用 `scope=manage`** —— 默认的 `usable` 口径只列 enabled 且调得通的，
@@ -109,13 +125,14 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ModelEditorDialog from '@/components/models/ModelEditorDialog.vue'
 import { getModelListByScope } from '@/api/catalog'
 import { listModelProviders } from '@/api/toolbox'
 import type { ModelInfo } from '@/types/api'
 import type { ProviderInfo } from '@/types/toolbox'
 
-defineEmits<{
-  /** 列表有增删改 → 让外层刷新角标（本面板目前只读，F-3 起由写操作触发） */
+const emit = defineEmits<{
+  /** 列表有增删改 → 让外层刷新角标 */
   (e: 'changed'): void
 }>()
 
@@ -202,6 +219,25 @@ const CAPABILITY_LABELS: Record<string, string> = {
 
 function capabilityLabel(capability: string): string {
   return CAPABILITY_LABELS[capability] ?? capability
+}
+
+/* ==================================================================
+ * 新建 / 编辑
+ * ================================================================== */
+
+const editorVisible = ref(false)
+/** null = 新建；非 null = 编辑这一行 */
+const editingModel = ref<ModelInfo | null>(null)
+
+function openEditor(model: ModelInfo | null): void {
+  editingModel.value = model
+  editorVisible.value = true
+}
+
+/** 弹窗里建 / 改 / 删 / 换密钥成功 → 重新拉清单 + 让外层刷新角标 */
+async function handleEditorChanged(): Promise<void> {
+  await reload()
+  emit('changed')
 }
 
 onMounted(() => {
@@ -323,6 +359,14 @@ onMounted(() => {
     color: var(--td-text-color-placeholder);
     font-size: var(--app-text-xs);
     line-height: 18px;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    flex-shrink: 0;
+    flex-wrap: wrap;
   }
 }
 </style>
