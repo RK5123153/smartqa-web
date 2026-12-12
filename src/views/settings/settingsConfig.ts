@@ -53,7 +53,7 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
     key: 'models_runtime',
     label: '模型与运行时',
     items: [
-      { key: 'models', label: '模型清单', icon: 'control-platform' },
+      { key: 'models', label: '模型概览', icon: 'control-platform' },
       { key: 'tools', label: '工具配置', icon: 'tools' },
       { key: 'roles', label: '模型角色', icon: 'bulletpoint' },
       { key: 'voice', label: '语音音色', icon: 'sound' },
