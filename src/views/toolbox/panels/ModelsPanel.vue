@@ -133,6 +133,7 @@ import ModelDefaultsCard from '@/components/models/ModelDefaultsCard.vue'
 import ModelEditorDialog from '@/components/models/ModelEditorDialog.vue'
 import { getModelListByScope } from '@/api/catalog'
 import { listModelProviders } from '@/api/toolbox'
+import { useModelsStore } from '@/stores/models'
 import type { ModelInfo } from '@/types/api'
 import type { ProviderInfo } from '@/types/toolbox'
 
@@ -140,6 +141,14 @@ const emit = defineEmits<{
   /** 列表有增删改 → 让外层刷新角标 */
   (e: 'changed'): void
 }>()
+
+/**
+ * 聊天侧的模型清单 store（5 分钟 TTL 缓存）—— **只调 `invalidate()`，不改它**。
+ *
+ * ⚠️ 这里必须失效它：面板里新建 / 停用 / 删掉模型后，聊天选择器用的还是
+ *    `stores/models.ts` 里那份缓存，不失效的话要等 TTL 过期才看得到变化。
+ */
+const modelsStore = useModelsStore()
 
 /* ==================================================================
  * 列表
@@ -241,6 +250,8 @@ function openEditor(model: ModelInfo | null): void {
 
 /** 弹窗（建 / 改 / 删 / 换密钥）或默认模型卡片变了 → 重新拉清单 + 让外层刷新角标 */
 async function handleChanged(): Promise<void> {
+  // 🔴 先让聊天侧的模型清单缓存失效 —— 否则切回聊天要等 5 分钟 TTL 才看得到新模型
+  modelsStore.invalidate()
   await reload()
   emit('changed')
 }
