@@ -176,7 +176,7 @@ const tabs = computed<
   },
   {
     key: 'tools',
-    label: '工具与模型',
+    label: '工具',
     icon: 'control-platform',
     badge: browserConnected.value ? '已连接' : '未连接',
     badgeTone: browserConnected.value ? 'normal' : 'warning',
