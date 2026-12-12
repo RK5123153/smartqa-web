@@ -69,7 +69,7 @@
  * | 技能 | 技能目录条数 | `POST /v1/skills/catalog/list` |
  * | MCP 服务 | MCP 服务条数 | `POST /v1/mcp-services/list` |
  * | 模型 | 模型清单条数（管理口径） | `GET /v1/models?scope=manage` |
- * | 工具与模型 | 浏览器是否连上 | `GET /v1/browsers/status` |
+ * | 工具 | 浏览器是否连上 | `GET /v1/browsers/status` |
  *
  * ⚠️ **边界**：本页面只覆盖 `/v1/skills/**`、`/v1/mcp-services/**`、`/v1/tools/**`、
  * `/v1/browsers/status` 与 `/v1/models/**`。
