@@ -482,6 +482,37 @@ export interface ModelInfo {
   description: string | null
   /** 该模型是否支持联网搜索 */
   webSearch: boolean
+  /* ---------- 模型厂商可配置化（B4-1）新增字段：只增不改 ---------- */
+
+  /**
+   * 厂商认的真模型 ID（缺省 = `code`）。
+   *
+   * ⚠️ 下面 12 个字段一律**可选 + 可空**：写接口（`create` / `update`）的出参
+   *    不一定带它们，老后端也不带 —— 界面必须按「可能没有」处理，不要当成必有。
+   */
+  modelName?: string | null
+  /** 协议：`openai` | `anthropic` | `ollama` */
+  protocol?: string | null
+  /** 模型服务端点（选了厂商后由 `defaultBaseUrl` 预填，可改） */
+  baseUrl?: string | null
+  /** 有没有配 API Key —— **只给布尔，不给掩码** */
+  credentialConfigured?: boolean | null
+  /** `true` = DB 托管行（前端可改）；`false` = 靠 yml 兜底 */
+  managed?: boolean | null
+  /** 能力：`CHAT` / `VISION` / `WEB_SEARCH` / `IMAGE` / `VIDEO` / `TTS` / `EMBEDDING` / `RERANK` */
+  capabilities?: string[] | null
+  /** 是不是某个用途的默认模型 */
+  isDefault?: boolean | null
+  /** 采样温度（编辑弹窗用它预填当前值） */
+  temperature?: number | null
+  /** 最大输出 token */
+  maxTokens?: number | null
+  /** 单次请求超时（秒） */
+  timeoutSeconds?: number | null
+  /** 思考预算 token（后端要求 < `maxTokens`） */
+  thinkingBudgetTokens?: number | null
+  /** 是否启用 —— `scope=manage` 会把停用的行也返回 */
+  enabled?: boolean | null
 }
 
 /** GET /v1/models 出参 */

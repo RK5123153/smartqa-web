@@ -9,8 +9,12 @@
  *   + `/v1/models/{create,update,delete,credential/*}`。
  *   `/v1/engines/**` 归 fe-engine，**这里一个函数都没有**。
  *
- * ⚠️ **`GET /v1/models`（读）不在这里** —— 它由 `src/api/catalog` 的
- *    `getModelList()` 提供，本模块**只加写接口**，不改读接口。
+ * ⚠️ **`GET /v1/models`（模型清单）不在这里** —— 它由 `src/api/catalog` 的
+ *    `getModelList()` / `getModelListByScope()` 提供，本模块不改它。
+ *    模型厂商可配置化新增的 `GET /v1/models/providers`、
+ *    `GET|POST /v1/models/defaults` 属于本模块（catalog 里没有它们的读接口）。
+ *    ⚠️ `POST /v1/models/test` **本模块暂时没有** —— 它由 B6-1 落地，
+ *    客户端（`testModel`）与 F-4 同期加，不在这里先占位。
  *
  * ⚠️ **凭据红线**：所有 credential 端点的出参只有 `{ configured, masked }`，
  *    **明文永不回下发**。写入走独立的 `credential/update` 子资源。
@@ -33,8 +37,11 @@ import type {
   McpTool,
   ModelCodePayload,
   ModelCredentialUpdatePayload,
+  ModelDefaultPayload,
+  ModelDefaults,
   ModelMutationResult,
   ModelSavePayload,
+  ProviderInfo,
   SkillCatalogIdPayload,
   SkillCatalogItem,
   SkillFile,
@@ -111,6 +118,10 @@ export const TOOLBOX_API = {
   modelCredentialUpdate: '/v1/models/credential/update',
   /** 查询模型凭据状态 */
   modelCredentialStatus: '/v1/models/credential/status',
+  /** 厂商目录（后端内置） */
+  modelProviders: '/v1/models/providers',
+  /** 按用途的默认模型（GET 读 / POST 写） */
+  modelDefaults: '/v1/models/defaults',
 } as const
 
 /* ==================================================================
@@ -324,10 +335,9 @@ export async function saveToolSelection(tools: string): Promise<ToolSelectionVal
 /**
  * 新建模型。
  *
- * ⚠️ **新建的模型不一定出现在 `GET /v1/models` 里**（实测）：
- * 读接口走 `AiModelCatalogService.listUsable()`，只给「provider 在
- * `application-models.yml` 里配了 key」的模型，且带 30 秒内存缓存。
- * 写接口写的是 DB，两边口径不同 —— 前端**如实提示**，不伪造列表。
+ * B4-1 之后：新建的模型**会**出现在 `GET /v1/models` 里 ——
+ * 读接口的可用性判定已改成 `managed && credentialConfigured || ymlReady`，
+ * 不再是「只给 yml 里配了 key 的模型」。所以**不再需要**「写进去了但列表看不到」的提示。
  */
 export async function createModel(payload: ModelSavePayload): Promise<ModelMutationResult> {
   const res = await post<unknown>(TOOLBOX_API.modelCreate, payload)
@@ -369,6 +379,38 @@ export async function updateModelCredential(
 export async function getModelCredentialStatus(code: string): Promise<CredentialStatusMap> {
   const res = await post<unknown>(TOOLBOX_API.modelCredentialStatus, { code })
   return unwrapEnvelope<CredentialStatusMap>(res)
+}
+
+/* ==================================================================
+ * 模型厂商目录 / 默认模型
+ * ================================================================== */
+
+/**
+ * 厂商目录 —— **后端内置**（`model-providers.json`），前端不存厂商表。
+ *
+ * 一期内置：`minimax`(anthropic) / `deepseek`(openai) / `bailian`(openai) /
+ * `openai`(openai) / `ollama`(ollama) / `custom`(openai 通用兼容)。
+ */
+export async function listModelProviders(): Promise<ProviderInfo[]> {
+  const res = await get<unknown>(TOOLBOX_API.modelProviders)
+  return unwrapEnvelope<ProviderInfo[]>(res)
+}
+
+/** 按用途的默认模型 —— 没配的用途是 `null`（= 回落 yml 默认） */
+export async function getModelDefaults(): Promise<ModelDefaults> {
+  const res = await get<unknown>(TOOLBOX_API.modelDefaults)
+  return unwrapEnvelope<ModelDefaults>(res)
+}
+
+/**
+ * 设置 / 清除某个用途的默认模型（`code = null` = 清除，回落 yml）。
+ *
+ * 出参与 GET 完全同形状（`{ chat, vision }`）；保存后建议仍重新
+ * `getModelDefaults()` 刷一次界面，不依赖这个返回值。
+ */
+export async function saveModelDefault(payload: ModelDefaultPayload): Promise<ModelDefaults | null> {
+  const res = await post<unknown>(TOOLBOX_API.modelDefaults, payload)
+  return unwrapEnvelope<ModelDefaults | null>(res)
 }
 
 export type { SkillCatalogIdPayload }

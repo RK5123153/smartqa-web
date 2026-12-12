@@ -405,9 +405,27 @@ export interface BrowserStatus {
  * ================================================================== */
 
 /**
+ * 后端 `Capability` 枚举（方案 §2.2）。
+ *
+ * ⚠️ 数据字段一律用 `string[]` 而不是 `ModelCapability[]` ——
+ * 后端将来加新能力时，前端类型不会说谎，界面按未知值原样展示。
+ */
+export type ModelCapability =
+  | 'CHAT'
+  | 'VISION'
+  | 'WEB_SEARCH'
+  | 'IMAGE'
+  | 'VIDEO'
+  | 'TTS'
+  | 'EMBEDDING'
+  | 'RERANK'
+
+/**
  * 新建 / 修改模型的入参（`update` 必须带 `code`）。
  *
  * ⚠️ `apiKey` **只在写入时接收**；出参里永远没有它。
+ * ⚠️ 下面「B2-3 新增」的那批字段是**只增**的 —— 不传时后端保持原值，
+ *    旧调用方（只传 `code/name/provider/...`）行为不变。
  */
 export interface ModelSavePayload {
   code: string
@@ -419,6 +437,21 @@ export interface ModelSavePayload {
   description?: string | null
   webSearch?: boolean | null
   enabled?: boolean | null
+  /* ---------- B2-3 新增入参（方案 §3.3），只增 ---------- */
+  /** 厂商认的真模型 ID（缺省 = `code`） */
+  modelName?: string | null
+  /** `openai` | `anthropic` | `ollama` */
+  protocol?: string | null
+  /** 采样温度 */
+  temperature?: number | null
+  /** 最大输出 token */
+  maxTokens?: number | null
+  /** 单次请求超时（秒） */
+  timeoutSeconds?: number | null
+  /** 思考预算 token（⚠️ 后端要求 < `maxTokens`） */
+  thinkingBudgetTokens?: number | null
+  /** 能力列表，取值见 `ModelCapability` */
+  capabilities?: string[] | null
 }
 
 /** 只要一个模型 code 的请求体 */
@@ -435,5 +468,67 @@ export interface ModelCredentialUpdatePayload {
 /**
  * 新建 / 修改模型的出参 —— 与 `GET /v1/models` 的 `ModelInfo` 同形，
  * **不含 `apiKey` / `baseUrl`**（实测：`{code,name,provider,description,webSearch}`）。
+ *
+ * ⚠️ B4-1 给 `ModelInfo` 加的那批字段在写接口出参里**不保证出现**
+ *    （方案 §3.3 只规定「入参增字段」+「响应永不出现 apiKey」），所以它们都是可选的。
  */
 export type ModelMutationResult = ModelInfo
+
+/* ==================================================================
+ * 模型厂商目录 / 默认模型（方案 §3.1 / §3.6）
+ *
+ * ⚠️ 测试连接（§3.5：`ModelTestDraft` / `ModelTestPayload` / `ModelTestResult`）
+ *    **不在这里** —— `POST /v1/models/test` 由 B6-1 落地，这三个类型跟着
+ *    `testModel()` 一起留到 F-4 与 B6-1 同期加（前端不提交调用不存在端点的改动）。
+ * ================================================================== */
+
+/** 厂商目录里一个可选的模型 —— 用于「模型名」联想 */
+export interface ProviderModelOption {
+  /** 厂商认的真模型 ID */
+  modelName: string
+  /** 展示名（缺省 = `modelName`） */
+  label?: string | null
+}
+
+/**
+ * 厂商目录项 —— `GET /v1/models/providers` 出参 `data`。
+ *
+ * ⚠️ 厂商目录由**后端内置**（`model-providers.json`），前端不存厂商表。
+ * ⚠️ 除 `id` / `name` 外全部按可选处理：方案 §3.1 标了「可选」的字段
+ *    （`icon`）和后端可能省略的字段，界面都要能降级展示。
+ */
+export interface ProviderInfo {
+  /** 厂商 id —— 写入 `t_ai_model.provider` */
+  id: string
+  name: string
+  description?: string | null
+  /** 内联图标，形如 `data:image/svg+xml;base64,…`；没有就不显示 */
+  icon?: string | null
+  /** `openai` | `anthropic` | `ollama` */
+  protocol?: string | null
+  /** 选中该厂商后预填到 base_url 的默认值（可改） */
+  defaultBaseUrl?: string | null
+  /** 这个厂商要不要 API Key（ollama 通常不要） */
+  requiresCredential?: boolean | null
+  /** 凭据输入框的标签，形如 `API Key` */
+  credentialLabel?: string | null
+  /** 该厂商的常用模型清单（**只用于联想，允许自由输入**） */
+  models?: ProviderModelOption[] | null
+  /** 这个厂商支持的能力，取值见 `ModelCapability` */
+  capabilities?: string[] | null
+  /** 展示顺序（小的在前） */
+  order?: number | null
+}
+
+/** `GET /v1/models/defaults` 出参 `data` —— 没配的用途是 `null`（= 回落 yml） */
+export interface ModelDefaults {
+  chat?: string | null
+  vision?: string | null
+}
+
+/** `POST /v1/models/defaults` 入参 —— `code = null` 表示清除，回落 yml 默认 */
+export interface ModelDefaultPayload {
+  /** 一期只有 `chat` / `vision` */
+  purpose: string
+  code?: string | null
+}

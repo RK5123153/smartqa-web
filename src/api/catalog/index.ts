@@ -49,9 +49,31 @@ export const CATALOG_API = {
  *
  * ⚠️ 统一信封 —— 用 `unwrapEnvelope` 取 `data`。
  * `code` 就是传给后端 `?model=` 的值。
+ * ⚠️ 不传 `scope` = 默认的 `usable` 口径（只列调得通的）。
+ *    管理界面要看到「未配置 Key」的行，用 `getModelListByScope('manage')`。
  */
 export async function getModelList(): Promise<ModelInfo[]> {
   const res = await get<ModelListResponse>(CATALOG_API.models)
+  return unwrapEnvelope<ModelInfo[]>(res)
+}
+
+/**
+ * 模型清单作用域 —— B4-1 给 `GET /v1/models` 加的**可选** query 参数。
+ *
+ * - `usable`（默认）= 现状语义，只列 enabled 且调得通的；聊天选择器与所有旧调用方零变化
+ * - `manage` = 所有行（DB 托管 + yml 兜底），**含未配 key 的、含停用的**
+ */
+export type ModelListScope = 'usable' | 'manage'
+
+/**
+ * 模型清单（指定作用域）。
+ *
+ * ⚠️ 工具箱「模型」tab 必须用 `manage` —— 默认的 `usable` 口径会把
+ *    「没配 key 的 DB 托管行」和「停用的行」整个过滤掉，
+ *    界面上就永远显示不出「未配置 Key」和「已停用」。
+ */
+export async function getModelListByScope(scope: ModelListScope): Promise<ModelInfo[]> {
+  const res = await get<ModelListResponse>(CATALOG_API.models, { params: { scope } })
   return unwrapEnvelope<ModelInfo[]>(res)
 }
 
