@@ -19,7 +19,7 @@
       </p>
     </header>
 
-    <!-- 工具条：3 个 tab，角标分别接 技能目录 / MCP 列表 / 浏览器状态 -->
+    <!-- 工具条：4 个 tab，角标分别接 技能目录 / MCP 列表 / 模型清单 / 浏览器状态 -->
     <div class="toolbox-toolbar">
       <div class="toolbox-tabs" role="tablist">
         <button
@@ -51,6 +51,7 @@
 
       <SkillsPanel v-if="activeTab === 'skills'" @changed="refreshBadges" />
       <McpServicesPanel v-else-if="activeTab === 'mcp'" @changed="refreshBadges" />
+      <ModelsPanel v-else-if="activeTab === 'models'" @changed="refreshBadges" />
       <ToolsModelsPanel v-else />
     </div>
   </main>
@@ -61,16 +62,17 @@
  * 工具箱
  * ---------------------------------------------------------------
  * 版式沿用占位页的骨架（页头标题行 + 工具条 + 面板区），
- * 但 3 个 tab 现在各自渲染**真实面板**，角标计数接后端：
+ * 但 4 个 tab 现在各自渲染**真实面板**，角标计数接后端：
  *
  * | tab | 角标来源 | 端点 |
  * |---|---|---|
  * | 技能 | 技能目录条数 | `POST /v1/skills/catalog/list` |
  * | MCP 服务 | MCP 服务条数 | `POST /v1/mcp-services/list` |
+ * | 模型 | 模型清单条数（管理口径） | `GET /v1/models?scope=manage` |
  * | 工具与模型 | 浏览器是否连上 | `GET /v1/browsers/status` |
  *
  * ⚠️ **边界**：本页面只覆盖 `/v1/skills/**`、`/v1/mcp-services/**`、`/v1/tools/**`、
- * `/v1/browsers/status` 与 `/v1/models/**` 的写接口。
+ * `/v1/browsers/status` 与 `/v1/models/**`。
  * `/v1/engines/**`（Ollama / 向量库 / 解析引擎 / 存储后端 / 沙箱 / 联网搜索）
  * 归设置中心的引擎分区，不在这里。
  *
@@ -79,12 +81,14 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import McpServicesPanel from './panels/McpServicesPanel.vue'
+import ModelsPanel from './panels/ModelsPanel.vue'
 import SkillsPanel from './panels/SkillsPanel.vue'
 import ToolsModelsPanel from './panels/ToolsModelsPanel.vue'
+import { getModelListByScope } from '@/api/catalog'
 import { getBrowserStatus, listMcpServices, listSkillCatalog } from '@/api/toolbox'
 
 /** tab key */
-type ToolboxTabKey = 'skills' | 'mcp' | 'tools'
+type ToolboxTabKey = 'skills' | 'mcp' | 'models' | 'tools'
 
 const activeTab = ref<ToolboxTabKey>('skills')
 
@@ -94,18 +98,21 @@ const activeTab = ref<ToolboxTabKey>('skills')
 
 const skillCatalogCount = ref(0)
 const mcpServiceCount = ref(0)
+const modelCount = ref(0)
 const browserConnected = ref(false)
 const badgeLoading = ref(false)
 const badgeError = ref('')
 
-/** 拉三个角标来源 —— 任何一个挂了都不影响另外两个 */
+/** 拉四个角标来源 —— 任何一个挂了都不影响另外三个 */
 async function refreshBadges(): Promise<void> {
   badgeLoading.value = true
   badgeError.value = ''
   const failures: string[] = []
-  const [skills, mcp, browser] = await Promise.allSettled([
+  const [skills, mcp, models, browser] = await Promise.allSettled([
     listSkillCatalog(),
     listMcpServices(),
+    // ⚠️ 管理口径（含未配 key 的行）—— 和「模型」面板用同一个作用域，角标才对得上
+    getModelListByScope('manage'),
     getBrowserStatus(),
   ])
 
@@ -119,6 +126,12 @@ async function refreshBadges(): Promise<void> {
     mcpServiceCount.value = Array.isArray(mcp.value) ? mcp.value.length : 0
   } else {
     failures.push('MCP 列表')
+  }
+
+  if (models.status === 'fulfilled') {
+    modelCount.value = Array.isArray(models.value) ? models.value.length : 0
+  } else {
+    failures.push('模型清单')
   }
 
   if (browser.status === 'fulfilled') {
@@ -152,6 +165,14 @@ const tabs = computed<
     badge: String(mcpServiceCount.value),
     badgeTone: 'normal',
     badgeTitle: `已配置 ${mcpServiceCount.value} 个 MCP 服务`,
+  },
+  {
+    key: 'models',
+    label: '模型',
+    icon: 'cpu',
+    badge: String(modelCount.value),
+    badgeTone: 'normal',
+    badgeTitle: `清单里有 ${modelCount.value} 个模型`,
   },
   {
     key: 'tools',
