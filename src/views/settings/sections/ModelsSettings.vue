@@ -3,9 +3,10 @@
     <div class="section-header">
       <div class="section-header__top">
         <div>
-          <h2>模型清单</h2>
+          <h2>模型概览</h2>
           <p class="section-description">
-            来自 <code>GET /v1/models</code> 的实时清单，只读。后端未提供模型增删改接口。
+            来自 <code>GET /v1/models</code> 的实时清单 —— 只展示聊天能选到的模型。
+            新增 / 修改模型厂商与 API Key 请到「工具箱 → 模型」。
           </p>
         </div>
         <t-button variant="outline" size="small" :loading="loading" @click="reload">
@@ -13,6 +14,18 @@
           刷新
         </t-button>
       </div>
+    </div>
+
+    <!-- 去工具箱配置 -->
+    <div class="section-guide">
+      <t-alert
+        theme="info"
+        message="模型厂商、API Key 与高级参数都在「工具箱 → 模型」里配置；这里只做概览，不能增删改。"
+      />
+      <t-button theme="primary" variant="outline" size="small" @click="goToolbox">
+        <template #icon><t-icon name="tools" size="16px" /></template>
+        去工具箱配置
+      </t-button>
     </div>
 
     <div v-if="error" class="section-error">
@@ -54,14 +67,20 @@
 
 <script setup lang="ts">
 /**
- * 模型清单 —— `GET /v1/models`
+ * 模型概览 —— `GET /v1/models`
  * ---------------------------------------------------------------
  * 走 models store（5 分钟 TTL 缓存 + 错误态），「刷新」按钮强制重新拉取。
+ *
+ * ⚠️ **这里只做概览，不做增删改** —— 模型厂商 / API Key / 高级参数都在
+ *    「工具箱 → 模型」里配（F-2 / F-3）。本页只负责把用户引导过去。
+ * ⚠️ **不许动 `src/stores/models.ts`** —— 聊天选择器也在用它。
  */
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import { useModelsStore } from '@/stores/models'
 
+const router = useRouter()
 const modelsStore = useModelsStore()
 
 const models = computed(() => modelsStore.models)
@@ -81,6 +100,11 @@ async function reload(): Promise<void> {
   }
 }
 
+/** 去工具箱（模型配置在「模型」tab 里） */
+function goToolbox(): void {
+  void router.push({ name: 'toolbox' })
+}
+
 onMounted(() => {
   void reload()
 })
@@ -91,5 +115,13 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: var(--app-space-3);
+}
+
+.section-guide {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-3);
+  margin-bottom: var(--app-space-4);
+  flex-wrap: wrap;
 }
 </style>
