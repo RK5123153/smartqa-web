@@ -214,7 +214,21 @@
       class="editor-alert editor-alert--footer"
     />
 
-    <!-- 自定义页脚：删除在左，关闭 / 保存在右 -->
+    <!-- ============ 测试连接结果（F-4） ============ -->
+    <t-alert
+      v-if="testError"
+      theme="error"
+      :message="`测试请求失败：${testError}`"
+      class="editor-alert editor-alert--footer"
+    />
+    <t-alert
+      v-else-if="testResult"
+      :theme="testResult.success === true ? 'success' : 'warning'"
+      :message="testSummary"
+      class="editor-alert editor-alert--footer"
+    />
+
+    <!-- 自定义页脚：删除在左，测试 / 关闭 / 保存在右 -->
     <template #footer>
       <div class="editor-footer">
         <t-button
@@ -227,6 +241,7 @@
           删除模型
         </t-button>
         <span class="editor-footer__spacer" />
+        <t-button variant="outline" :loading="testing" @click="handleTest">测试连接</t-button>
         <t-button variant="outline" @click="close">关闭</t-button>
         <t-button theme="primary" :loading="saving" @click="handleSave">保存</t-button>
       </div>
@@ -282,6 +297,10 @@
  *      那会把 base_url 变成空字符串而不是回落到厂商默认值。
  *   5. **启用 / 停用**：B4-1 之后 `scope=manage` 会返回停用的行，`ModelInfo` 也带 `enabled`，
  *      所以这里有开关；新建默认启用。
+ *   6. **测试连接**（F-4）：已落库 → **只传 `code`**（服务端从凭据表回填密钥，绝不回填已保存的明文）；
+ *      填了「还没保存的新 key」才带 `draft.apiKey`。**「连不上」是结论**（`data.success=false` +
+ *      后端中文原因，原样展示）；只有 400（模型不存在 / 协议不合法）才按错误提示。
+ *      **任何字段改动 → 上一次测试结果立刻失效。**
  *
  * ⚠️ 高级参数（温度 / 最大 token / 超时 / 思考预算）由 B4-1 补进清单行（只增），
  *    编辑时用它们**预填当前值**；留空仍然表示不修改（COALESCE 语义不变）。
@@ -293,11 +312,18 @@ import {
   deleteModel,
   getModelCredentialStatus,
   listModelProviders,
+  testModel,
   updateModel,
   updateModelCredential,
 } from '@/api/toolbox'
 import type { ModelInfo } from '@/types/api'
-import type { ModelSavePayload, ProviderInfo } from '@/types/toolbox'
+import type {
+  ModelSavePayload,
+  ModelTestDraft,
+  ModelTestPayload,
+  ModelTestResult,
+  ProviderInfo,
+} from '@/types/toolbox'
 
 const props = defineProps<{
   /** 弹窗是否可见（v-model:visible） */
@@ -473,6 +499,94 @@ function cancelReplace(): void {
 }
 
 /* ==================================================================
+ * 测试连接（F-4）
+ * ================================================================== */
+
+const testing = ref(false)
+const testResult = ref<ModelTestResult | null>(null)
+/** 400 这类「请求本身有问题」的错误 —— 后端中文 message 原样展示 */
+const testError = ref('')
+
+/**
+ * 结果摘要。
+ *
+ * ⚠️ 失败时**原样展示后端的 `data.message`**，不翻译、不改写；
+ *    成功时补上耗时与模型回显。
+ */
+const testSummary = computed(() => {
+  const result = testResult.value
+  if (!result) return ''
+  if (result.success !== true) return result.message || '连不上（后端没给原因）'
+  const parts = [result.message || '连通正常']
+  if (typeof result.latencyMs === 'number') parts.push(`${result.latencyMs} ms`)
+  if (result.modelEcho) parts.push(`模型回显 ${result.modelEcho}`)
+  return parts.join(' · ')
+})
+
+/**
+ * 已落库的连接参数（打开时从清单行取，保存成功后更新）。
+ *
+ * ⚠️ 用来判断「这个字段是不是还没保存的改动」—— **只有没保存的改动才进 `draft`**，
+ *    这样「没改过」的已保存模型测起来就是**只传 `code`**（服务端回填密钥与参数）。
+ */
+const savedSnapshot = ref({ protocol: '', modelName: '', baseUrl: '' })
+
+/**
+ * 保存成功后刷新「已落库的值」。
+ *
+ * ⚠️ 留空的字段后端保持原值（COALESCE），所以留空时沿用旧快照，不当成「被清空」。
+ */
+function markSavedSnapshot(): void {
+  const draft = form.value
+  const prev = savedSnapshot.value
+  savedSnapshot.value = {
+    protocol: draft.protocol.trim() || prev.protocol,
+    modelName: draft.modelName.trim() || prev.modelName,
+    baseUrl: draft.baseUrl.trim() || prev.baseUrl,
+  }
+}
+
+async function handleTest(): Promise<void> {
+  testing.value = true
+  testError.value = ''
+  testResult.value = null
+  try {
+    const payload: ModelTestPayload = {}
+    // 已落库 → 带 code：服务端从凭据表回填密钥，留空的字段回落到库里的值
+    if (isPersisted.value) payload.code = persistedCode.value
+    // 草稿只带「还没保存的改动」：新填的 key、或与已落库值不同的连接参数。
+    // ⚠️ 留空 = 不修改，所以空串绝不能进 draft（那会被当成「清空」）。
+    const draft: ModelTestDraft = {}
+    const plainKey = form.value.apiKey.trim()
+    if (plainKey) draft.apiKey = plainKey
+    const snapshot = savedSnapshot.value
+    const protocol = form.value.protocol.trim()
+    if (protocol && protocol !== snapshot.protocol) draft.protocol = protocol
+    const modelName = form.value.modelName.trim()
+    if (modelName && modelName !== snapshot.modelName) draft.modelName = modelName
+    const baseUrl = form.value.baseUrl.trim()
+    if (baseUrl && baseUrl !== snapshot.baseUrl) draft.baseUrl = baseUrl
+    if (Object.keys(draft).length > 0) payload.draft = draft
+
+    testResult.value = await testModel(payload)
+  } catch (err) {
+    // 模型不存在 / 协议不合法 → 400，原样展示后端中文
+    testError.value = err instanceof Error ? err.message : '测试连接失败'
+  } finally {
+    testing.value = false
+  }
+}
+
+/** 任何字段改动（或密钥三态切换）→ 上一次测试结果失效 */
+function invalidateTestResult(): void {
+  testResult.value = null
+  testError.value = ''
+}
+
+watch(form, invalidateTestResult, { deep: true })
+watch(keyState, invalidateTestResult)
+
+/* ==================================================================
  * 打开 / 关闭
  * ================================================================== */
 
@@ -487,6 +601,11 @@ const keyDeleting = ref(false)
 async function open(): Promise<void> {
   const model = props.model
   persistedCode.value = model?.code ?? null
+  savedSnapshot.value = {
+    protocol: model?.protocol ?? '',
+    modelName: model?.modelName ?? '',
+    baseUrl: model?.baseUrl ?? '',
+  }
   form.value = {
     code: model?.code ?? '',
     name: model?.name ?? '',
@@ -584,6 +703,8 @@ async function handleSave(): Promise<void> {
     }
     // 保存后立刻清空密码框，再重新读一次「已配置 + 掩码」
     form.value.apiKey = ''
+    // 这些值已经落库了 —— 之后测试连接不再把它们当「未保存的改动」
+    markSavedSnapshot()
     emit('changed')
     await loadKeyStatus(code)
   } catch (err) {

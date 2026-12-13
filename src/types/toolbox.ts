@@ -475,11 +475,7 @@ export interface ModelCredentialUpdatePayload {
 export type ModelMutationResult = ModelInfo
 
 /* ==================================================================
- * 模型厂商目录 / 默认模型（方案 §3.1 / §3.6）
- *
- * ⚠️ 测试连接（§3.5：`ModelTestDraft` / `ModelTestPayload` / `ModelTestResult`）
- *    **不在这里** —— `POST /v1/models/test` 由 B6-1 落地，这三个类型跟着
- *    `testModel()` 一起留到 F-4 与 B6-1 同期加（前端不提交调用不存在端点的改动）。
+ * 模型厂商目录 / 测试连接 / 默认模型（方案 §3.1 / §3.5 / §3.6）
  * ================================================================== */
 
 /** 厂商目录里一个可选的模型 —— 用于「模型名」联想 */
@@ -518,6 +514,51 @@ export interface ProviderInfo {
   capabilities?: string[] | null
   /** 展示顺序（小的在前） */
   order?: number | null
+}
+
+/**
+ * 测试连接时的草稿 —— 给了 `draft.apiKey` 就用草稿里的密钥。
+ *
+ * ⚠️ **前端永不回填已保存的密钥** —— 已保存的模型只传 `code`，由服务端从凭据表回填。
+ * ⚠️ 草稿字段**只在有值时才带**：留空表示「不修改」，服务端会回落到库里的值
+ *    （与保存语义一致 —— 别把空串当成「清空」发过去）。
+ */
+export interface ModelTestDraft {
+  protocol?: string | null
+  modelName?: string | null
+  baseUrl?: string | null
+  /** 🔒 只在请求里出现；响应永不回显 */
+  apiKey?: string | null
+}
+
+/**
+ * `POST /v1/models/test` 入参。
+ *
+ * - 只给 `code` → 服务端按它查库、回填连接参数与密钥（模型不存在 → 400）
+ * - 给 `draft` → 草稿优先于库里的值；`draft.apiKey` 优先于凭据表
+ * - 两者可以混着给（`code` 回填 + `draft` 覆盖）
+ */
+export interface ModelTestPayload {
+  code?: string | null
+  draft?: ModelTestDraft | null
+}
+
+/**
+ * `POST /v1/models/test` 出参 `data`。
+ *
+ * ⚠️ **「连不上」是结论不是错误**：信封 `success` 仍是 true，
+ *    要看 `data.success` + `data.message`（与 `/v1/mcp-services/test` 一致）。
+ *    只有「请求本身有问题」（模型不存在 / 协议不合法）才抛 400。
+ * ⚠️ 测试**不落库**，真实打一次最小请求。
+ */
+export interface ModelTestResult {
+  success: boolean
+  /** 结论 / 失败原因（给人看的中文）—— **原样展示，不要翻译或改写** */
+  message?: string | null
+  /** 这次探测耗时（毫秒） */
+  latencyMs?: number | null
+  /** 厂商响应里回的 `model`（连不上时为 null） */
+  modelEcho?: string | null
 }
 
 /** `GET /v1/models/defaults` 出参 `data` —— 没配的用途是 `null`（= 回落 yml） */

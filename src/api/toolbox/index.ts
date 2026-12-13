@@ -11,10 +11,8 @@
  *
  * ⚠️ **`GET /v1/models`（模型清单）不在这里** —— 它由 `src/api/catalog` 的
  *    `getModelList()` / `getModelListByScope()` 提供，本模块不改它。
- *    模型厂商可配置化新增的 `GET /v1/models/providers`、
+ *    模型厂商可配置化新增的 `GET /v1/models/providers`、`POST /v1/models/test`、
  *    `GET|POST /v1/models/defaults` 属于本模块（catalog 里没有它们的读接口）。
- *    ⚠️ `POST /v1/models/test` **本模块暂时没有** —— 它由 B6-1 落地，
- *    客户端（`testModel`）与 F-4 同期加，不在这里先占位。
  *
  * ⚠️ **凭据红线**：所有 credential 端点的出参只有 `{ configured, masked }`，
  *    **明文永不回下发**。写入走独立的 `credential/update` 子资源。
@@ -41,6 +39,8 @@ import type {
   ModelDefaults,
   ModelMutationResult,
   ModelSavePayload,
+  ModelTestPayload,
+  ModelTestResult,
   ProviderInfo,
   SkillCatalogIdPayload,
   SkillCatalogItem,
@@ -120,6 +120,8 @@ export const TOOLBOX_API = {
   modelCredentialStatus: '/v1/models/credential/status',
   /** 厂商目录（后端内置） */
   modelProviders: '/v1/models/providers',
+  /** 测试连接（不落库，真实打一次最小请求） */
+  modelTest: '/v1/models/test',
   /** 按用途的默认模型（GET 读 / POST 写） */
   modelDefaults: '/v1/models/defaults',
 } as const
@@ -382,7 +384,7 @@ export async function getModelCredentialStatus(code: string): Promise<Credential
 }
 
 /* ==================================================================
- * 模型厂商目录 / 默认模型
+ * 模型厂商目录 / 测试连接 / 默认模型
  * ================================================================== */
 
 /**
@@ -394,6 +396,20 @@ export async function getModelCredentialStatus(code: string): Promise<Credential
 export async function listModelProviders(): Promise<ProviderInfo[]> {
   const res = await get<unknown>(TOOLBOX_API.modelProviders)
   return unwrapEnvelope<ProviderInfo[]>(res)
+}
+
+/**
+ * 测试连接 —— 真实打一次最小请求，**不落库**。
+ *
+ * ⚠️ 已保存的模型**只传 `code`**（服务端从凭据表回填密钥）；
+ *    弹窗里填了「还没保存的新 key」时才带 `draft.apiKey`。前端**永不回填已保存的明文密钥**。
+ * ⚠️ **「连不上」是结论不是错误**：信封 `success` 仍是 true，
+ *    要看 `data.success` + `data.message`（与 `/v1/mcp-services/test` 一致）。
+ *    只有「请求本身有问题」（模型不存在 / 协议不合法）才抛 400 —— 那条按错误提示原样展示。
+ */
+export async function testModel(payload: ModelTestPayload): Promise<ModelTestResult> {
+  const res = await post<unknown>(TOOLBOX_API.modelTest, payload)
+  return unwrapEnvelope<ModelTestResult>(res)
 }
 
 /** 按用途的默认模型 —— 没配的用途是 `null`（= 回落 yml 默认） */
