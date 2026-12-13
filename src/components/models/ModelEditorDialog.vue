@@ -227,6 +227,8 @@
       :message="testSummary"
       class="editor-alert editor-alert--footer"
     />
+    <!-- ⚠️ 单独一行说明「测的是哪把密钥」—— 不拼进后端 message 里，那段要原样展示 -->
+    <p v-if="testResult || testError" class="field-tip">{{ testKeySourceLabel }}</p>
 
     <!-- 自定义页脚：删除在左，测试 / 关闭 / 保存在右 -->
     <template #footer>
@@ -524,6 +526,20 @@ const testSummary = computed(() => {
 })
 
 /**
+ * 上一次测试用的是哪把密钥 —— 结果区单独一行标出来。
+ *
+ * 🔴 目的：把「用户以为测了刚填的新 key，其实测的是已保存的旧 key」这类误解彻底关掉。
+ *    ⚠️ 这一行是**独立元素**，不拼进后端 `message` 里（那段必须原样展示）。
+ */
+const testKeySource = ref<'draft' | 'saved' | 'none'>('saved')
+
+const testKeySourceLabel = computed(() => {
+  if (testKeySource.value === 'draft') return '本次测的是：你刚填的密钥（还没保存）'
+  if (testKeySource.value === 'saved') return '本次测的是：已保存的密钥（服务端从凭据表回填）'
+  return '本次没带密钥（模型还没保存，服务端没有可回填的）'
+})
+
+/**
  * 已落库的连接参数（打开时从清单行取，保存成功后更新）。
  *
  * ⚠️ 用来判断「这个字段是不是还没保存的改动」—— **只有没保存的改动才进 `draft`**，
@@ -567,6 +583,10 @@ async function handleTest(): Promise<void> {
     const baseUrl = form.value.baseUrl.trim()
     if (baseUrl && baseUrl !== snapshot.baseUrl) draft.baseUrl = baseUrl
     if (Object.keys(draft).length > 0) payload.draft = draft
+
+    // 🔴 记下这次测的是哪把密钥 —— 结果区要如实标出来
+    //    draft.apiKey 只能是用户本次亲手输入的值；没有新 key 时由服务端回填已保存的那把
+    testKeySource.value = draft.apiKey ? 'draft' : isPersisted.value ? 'saved' : 'none'
 
     testResult.value = await testModel(payload)
   } catch (err) {
